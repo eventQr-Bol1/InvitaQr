@@ -73,11 +73,6 @@ const captureCard = async () => {
     base64Data: dataUrl.split(',')[1],
     fileName: makeFilename()
   };
-};
-    base64Data: dataUrl.split(',')[1],
-    fileName: makeFilename()
-  };
-};
 
   const handleShareImageWithText = async () => {
     if (!cardRef.current) return;
