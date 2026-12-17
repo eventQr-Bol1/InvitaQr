@@ -40,19 +40,34 @@ export default function InvitationModal({ event, guest, onClose }) {
       .join('\n');
   };
 
-  const captureCard = async () => {
-    const canvas = await html2canvas(cardRef.current, {
-      scale: 2,
-      backgroundColor: '#0f172a',
-      useCORS: true
-    });
-    const dataUrl = canvas.toDataURL('image/png');
-    return {
-      dataUrl,
-      base64Data: dataUrl.split(',')[1],
-      fileName: makeFilename()
-    };
+const captureCard = async () => {
+  const rootEl = cardRef.current;
+  const canvas = await html2canvas(rootEl, {
+    scale: 2,
+    backgroundColor: '#0f172a',
+    useCORS: true
+  });
+  const ctx = canvas.getContext('2d');
+  const scaleX = canvas.width / (rootEl.offsetWidth || 1);
+  const scaleY = canvas.height / (rootEl.offsetHeight || 1);
+  const rootRect = rootEl.getBoundingClientRect();
+  const qrCanvases = rootEl.querySelectorAll('canvas');
+  qrCanvases.forEach((qrEl) => {
+    if (qrEl === canvas || !qrEl.width || !qrEl.height) return;
+    const qrRect = qrEl.getBoundingClientRect();
+    const dx = (qrRect.left - rootRect.left) * scaleX;
+    const dy = (qrRect.top - rootRect.top) * scaleY;
+    const dw = qrRect.width * scaleX;
+    const dh = qrRect.height * scaleY;
+    ctx.drawImage(qrEl, dx, dy, dw, dh);
+  });
+  const dataUrl = canvas.toDataURL('image/png');
+  return {
+    dataUrl,
+    base64Data: dataUrl.split(',')[1],
+    fileName: makeFilename()
   };
+};
 
   const handleShareImageWithText = async () => {
     if (!cardRef.current) return;
