@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#qr-reader video {
+  width: 100% !important;
+  height: auto !important;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+#qr-reader {
+  border: none !important;
+}
