@@ -273,3 +273,4 @@ const captureCard = async () => {
     </div>
   );
 }
+}
