@@ -3,6 +3,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import {
   Camera,
   CameraOff,
+  ImagePlus,
   CheckCircle2,
   AlertTriangle,
   XCircle,
@@ -12,7 +13,9 @@ import { parseQrPayload } from '../utils/storage.js';
 
 export default function ScannerView({ event, onUpdateGuests, onGoToEvents }) {
   const scannerRef = useRef(null);
+  const galleryInputRef = useRef(null);
   const [scanning, setScanning] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [partialCount, setPartialCount] = useState(1);
@@ -105,9 +108,40 @@ export default function ScannerView({ event, onUpdateGuests, onGoToEvents }) {
       setScanning(true);
     } catch {
       setCameraError(
-        'No se pudo iniciar la cámara. Verifica que el permiso de cámara esté habilitado en Ajustes.'
+        'No se pudo iniciar la cámara. Verifica el permiso de cámara o usa "Desde galería".'
       );
       setScanning(false);
+    }
+  };
+
+  const handleGalleryFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCameraError('');
+    setScanResult(null);
+    setReadingImage(true);
+    await stopScanner();
+
+    let fileScanner = null;
+    try {
+      fileScanner = new Html5Qrcode('qr-reader-file');
+      const decodedText = await fileScanner.scanFile(file, false);
+      handleDecodedText(decodedText);
+    } catch {
+      setScanResult({
+        status: 'invalid',
+        message: 'No se detectó un código QR válido en la imagen seleccionada.'
+      });
+    } finally {
+      if (fileScanner) {
+        try {
+          await fileScanner.clear();
+        } catch {
+          // Ignorar limpieza
+        }
+      }
+      setReadingImage(false);
+      e.target.value = '';
     }
   };
 
@@ -158,21 +192,42 @@ export default function ScannerView({ event, onUpdateGuests, onGoToEvents }) {
 
   return (
     <div className="space-y-4">
+      <div id="qr-reader-file" className="hidden" />
+
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
         <div
           id="qr-reader"
           className="w-full min-h-[220px] rounded-xl overflow-hidden bg-slate-900 flex items-center justify-center"
         />
         {cameraError && <p className="text-xs text-rose-500 text-center">{cameraError}</p>}
-        <button
-          onClick={scanning ? stopScanner : startScanner}
-          className={`w-full py-2.5 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 text-white ${
-            scanning ? 'bg-rose-600' : 'bg-indigo-600'
-          }`}
-        >
-          {scanning ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
-          {scanning ? 'Detener cámara' : 'Iniciar escáner'}
-        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={scanning ? stopScanner : startScanner}
+            className={`py-2.5 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-1.5 text-white ${
+              scanning ? 'bg-rose-600' : 'bg-indigo-600'
+            }`}
+          >
+            {scanning ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
+            {scanning ? 'Detener' : 'Cámara'}
+          </button>
+
+          <button
+            onClick={() => galleryInputRef.current?.click()}
+            disabled={readingImage}
+            className="py-2.5 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 disabled:opacity-60"
+          >
+            <ImagePlus className="w-4 h-4" />
+            {readingImage ? 'Leyendo...' : 'Desde galería'}
+          </button>
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleGalleryFile}
+            className="hidden"
+          />
+        </div>
       </div>
 
       {scanResult?.status === 'valid' && (
