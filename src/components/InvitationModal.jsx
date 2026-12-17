@@ -45,25 +45,35 @@ const captureCard = async () => {
   const canvas = await html2canvas(rootEl, {
     scale: 2,
     backgroundColor: '#0f172a',
-    useCORS: true
+    useCORS: true,
+    logging: false
   });
   const ctx = canvas.getContext('2d');
-  const scaleX = canvas.width / (rootEl.offsetWidth || 1);
-  const scaleY = canvas.height / (rootEl.offsetHeight || 1);
   const rootRect = rootEl.getBoundingClientRect();
+  const ratioX = canvas.width / Math.max(rootRect.width, 1);
+  const ratioY = canvas.height / Math.max(rootRect.height, 1);
   const qrCanvases = rootEl.querySelectorAll('canvas');
   qrCanvases.forEach((qrEl) => {
     if (qrEl === canvas || !qrEl.width || !qrEl.height) return;
     const qrRect = qrEl.getBoundingClientRect();
-    const dx = (qrRect.left - rootRect.left) * scaleX;
-    const dy = (qrRect.top - rootRect.top) * scaleY;
-    const dw = qrRect.width * scaleX;
-    const dh = qrRect.height * scaleY;
-    ctx.drawImage(qrEl, dx, dy, dw, dh);
+    if (!qrRect.width || !qrRect.height) return;
+    const dx = (qrRect.left - rootRect.left) * ratioX;
+    const dy = (qrRect.top - rootRect.top) * ratioY;
+    const dw = qrRect.width * ratioX;
+    const dh = qrRect.height * ratioY;
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.drawImage(qrEl, 0, 0, qrEl.width, qrEl.height, dx, dy, dw, dh);
+    ctx.restore();
   });
   const dataUrl = canvas.toDataURL('image/png');
   return {
     dataUrl,
+    base64Data: dataUrl.split(',')[1],
+    fileName: makeFilename()
+  };
+};
     base64Data: dataUrl.split(',')[1],
     fileName: makeFilename()
   };
