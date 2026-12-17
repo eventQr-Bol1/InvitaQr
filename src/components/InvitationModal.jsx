@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { X, Download, Share2, Calendar, Clock, MapPin } from 'lucide-react';
+import { X, Download, Share2, MessageCircle, Calendar, Clock, MapPin, Check } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import html2canvas from 'html2canvas';
 import { Capacitor } from '@capacitor/core';
@@ -9,7 +9,8 @@ import { buildQrPayload } from '../utils/storage.js';
 
 export default function InvitationModal({ event, guest, onClose }) {
   const cardRef = useRef(null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
 
   const qrValue = buildQrPayload(event.id, guest.id);
 
@@ -23,18 +24,51 @@ export default function InvitationModal({ event, guest, onClose }) {
     return `invitacion-${cleanName || 'pase'}-${guest.id.slice(0, 4)}.png`;
   };
 
-  const handleSaveOrShareImage = async () => {
+  const buildInviteMessage = () => {
+    return [
+      `Hola *${guest.name}*, te invitamos a *${event.name}* (${event.type}).`,
+      event.date ? `Fecha: ${event.date}` : '',
+      event.time ? `Hora: ${event.time}` : '',
+      event.location ? `Lugar: ${event.location}` : '',
+      guest.table ? `Mesa/Zona: ${guest.table}` : '',
+      `Pases asignados: ${guest.passes}`,
+      `Código de acceso: ${guest.id.slice(0, 8).toUpperCase()}`,
+      '',
+      'Presenta el código QR adjunto al ingresar.'
+    ]
+      .filter((line, idx, arr) => line !== '' || arr[idx - 1] !== '')
+      .join('\n');
+  };
+
+  const captureCard = async () => {
+    const canvas = await html2canvas(cardRef.current, {
+      scale: 2,
+      backgroundColor: '#0f172a',
+      useCORS: true
+    });
+    const dataUrl = canvas.toDataURL('image/png');
+    return {
+      dataUrl,
+      base64Data: dataUrl.split(',')[1],
+      fileName: makeFilename()
+    };
+  };
+
+  const handleShareImageWithText = async () => {
     if (!cardRef.current) return;
-    setSaving(true);
+    setBusy(true);
+    setStatusMsg('');
     try {
-      const canvas = await html2canvas(cardRef.current, {
-        scale: 2,
-        backgroundColor: '#0f172a',
-        useCORS: true
-      });
-      const dataUrl = canvas.toDataURL('image/png');
-      const base64Data = dataUrl.split(',')[1];
-      const fileName = makeFilename();
+      const message = buildInviteMessage();
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(message);
+        }
+      } catch {
+        // Ignorar si el portapapeles no está disponible
+      }
+
+      const { dataUrl, base64Data, fileName } = await captureCard();
 
       if (Capacitor.isNativePlatform()) {
         try {
@@ -55,40 +89,63 @@ export default function InvitationModal({ event, guest, onClose }) {
         });
 
         await Share.share({
-          title: `Invitación - ${event.name}`,
-          text: `Pase QR de ${guest.name} para ${event.name}`,
-          url: cached.uri,
-          dialogTitle: 'Guardar o compartir pase QR'
+          text: message,
+          files: [cached.uri],
+          dialogTitle: 'Elige WhatsApp para enviar QR + texto'
         });
+        setStatusMsg('Texto copiado también al portapapeles por si deseas pegarlo.');
+      } else {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: message });
+        } else {
+          const link = document.createElement('a');
+          link.download = fileName;
+          link.href = dataUrl;
+          link.click();
+        }
+      }
+    } catch (err) {
+      if (!String(err).toLowerCase().includes('cancel')) {
+        alert('No se pudo preparar la invitación para compartir.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveOnly = async () => {
+    if (!cardRef.current) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const { dataUrl, base64Data, fileName } = await captureCard();
+      if (Capacitor.isNativePlatform()) {
+        await Filesystem.writeFile({
+          path: `InvitaQR/${fileName}`,
+          data: base64Data,
+          directory: Directory.Documents,
+          recursive: true
+        });
+        setStatusMsg(`Guardado en Documentos/InvitaQR/${fileName}`);
       } else {
         const link = document.createElement('a');
         link.download = fileName;
         link.href = dataUrl;
         link.click();
+        setStatusMsg('Imagen descargada.');
       }
-    } catch (err) {
-      if (!String(err).toLowerCase().includes('cancel')) {
-        alert('No se pudo guardar o compartir la imagen del pase QR.');
-      }
+    } catch {
+      alert('No se pudo guardar la imagen en el dispositivo.');
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  const handleWhatsAppShare = () => {
+  const handleDirectWhatsAppChat = () => {
     const cleanPhone = (guest.phone || '').replace(/\D/g, '');
-    const message = [
-      `Hola ${guest.name}, te invitamos a *${event.name}* (${event.type}).`,
-      event.date ? `Fecha: ${event.date}` : '',
-      event.time ? `Hora: ${event.time}` : '',
-      event.location ? `Lugar: ${event.location}` : '',
-      guest.table ? `Mesa/Zona: ${guest.table}` : '',
-      `Pases asignados: ${guest.passes}`,
-      `Código de acceso: ${guest.id.slice(0, 8).toUpperCase()}`
-    ]
-      .filter(Boolean)
-      .join('\n');
-
+    const message = buildInviteMessage();
     const url = cleanPhone
       ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
       : `https://wa.me/?text=${encodeURIComponent(message)}`;
@@ -156,26 +213,41 @@ export default function InvitationModal({ event, guest, onClose }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 mt-4">
+          <div className="space-y-2 mt-4">
             <button
-              onClick={handleSaveOrShareImage}
-              disabled={saving}
-              className="py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-            >
-              <Download className="w-4 h-4" />
-              {saving ? 'Preparando...' : 'Guardar / Imagen'}
-            </button>
-            <button
-              onClick={handleWhatsAppShare}
-              className="py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium inline-flex items-center justify-center gap-1.5"
+              onClick={handleShareImageWithText}
+              disabled={busy}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <Share2 className="w-4 h-4" />
-              WhatsApp texto
+              {busy ? 'Preparando invitación...' : 'Enviar QR + texto (WhatsApp)'}
             </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={handleSaveOnly}
+                disabled={busy}
+                className="py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Guardar PNG
+              </button>
+              <button
+                onClick={handleDirectWhatsAppChat}
+                className="py-2 rounded-xl border border-emerald-500 text-emerald-700 dark:text-emerald-300 text-xs font-medium inline-flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                Chat directo (texto)
+              </button>
+            </div>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-2">
-            "Guardar / Imagen" guarda una copia en Documentos/InvitaQR y te permite enviarla o guardarla en Fotos.
-          </p>
+
+          {statusMsg && (
+            <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl px-3 py-1.5 flex items-center justify-center gap-1.5 text-center">
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>{statusMsg}</span>
+            </p>
+          )}
         </div>
       </div>
     </div>
