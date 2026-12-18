@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "cap:add": "npx cap add android",
-    "cap:sync": "npx cap sync android"
+    "cap:sync": "npx cap sync android",
+    "build": "node -e 'const fs=require(\"fs\"); fs.rmSync(\"dist\",{recursive:true,force:true}); fs.cpSync(\"www\",\"dist\",{recursive:true});'"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
