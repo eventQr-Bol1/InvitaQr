@@ -57,6 +57,62 @@ export default function ImportGuestsModal({
     }
   };
 
+  const parseCsvRows = (text) => {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return lines.slice(1).map((line, idx) => {
+      const sep = line.includes(';') ? ';' : ',';
+      const cols = line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
+      const name = cols[0] || '';
+      if (!name) return null;
+      return {
+        tempId: `csv-${Date.now()}-${idx}`,
+        name,
+        passes: Math.max(1, Number((cols[3] || '1').replace(/[^\d]/g, '')) || 1),
+        phone: normalizePhone(cols[1] || ''),
+        table: cols[2] || '',
+        selected: true,
+      };
+    }).filter(Boolean);
+  };
+
+  const handleDocChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg('');
+    setLoading(true);
+    try {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.csv')) {
+        const text = await file.text();
+        const parsed = parseCsvRows(text);
+        if (!parsed.length) throw new Error('El CSV no tiene invitados válidos.');
+        setRows((prev) => [...prev, ...parsed]);
+        return;
+      }
+      const mod = await import('../utils/readXlsxFile.js');
+      const readerFn = mod.readXlsxFile || mod.default;
+      if (typeof readerFn !== 'function') {
+        throw new Error('No se encontró lector de Excel.');
+      }
+      const items = await readerFn(file);
+      const mapped = (items || []).map((item, idx) => ({
+        tempId: `doc-${Date.now()}-${idx}`,
+        name: String(item.name || item.nombre || '').trim(),
+        passes: Math.max(1, Number(item.passes || item.pases || 1) || 1),
+        phone: normalizePhone(item.phone || item.telefono || ''),
+        table: String(item.table || item.mesa || '').trim(),
+        selected: true,
+      })).filter((r) => r.name);
+      if (!mapped.length) throw new Error('No se encontraron invitados en el archivo.');
+      setRows((prev) => [...prev, ...mapped]);
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo leer el documento.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleReparseRawText = () => {
     setRows(parseOcrLines(rawText));
   };
@@ -178,8 +234,14 @@ export default function ImportGuestsModal({
           <input
             type="file"
             accept="image/*,.xlsx,.xls,.csv"
-            capture="environment"
             onChange={handleFileChange}
+        <input
+          ref={docInputRef}
+          type="file"
+          accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+          onChange={handleDocChange}
+          className="hidden"
+        />
             className="hidden"
           />
         </label>
@@ -311,6 +373,13 @@ export default function ImportGuestsModal({
         </div>
 
         <div className="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => docInputRef.current?.click()}
+          className="mr-auto rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200"
+        >
+          Subir documento
+        </button>
           <button
             type="button"
             onClick={onClose}
