@@ -11,6 +11,7 @@ async function defaultExtractGuests(dataUrl) {
 }
 
 export default function ImportGuestsModal({
+  const docInputRef = useRef(null);
   event,
   onClose,
   onImportGuests,
@@ -235,6 +236,9 @@ export default function ImportGuestsModal({
             type="file"
             accept="image/*,.xlsx,.xls,.csv"
             onChange={handleFileChange}
+            className="hidden"
+          />
+        </label>
         <input
           ref={docInputRef}
           type="file"
@@ -242,9 +246,6 @@ export default function ImportGuestsModal({
           onChange={handleDocChange}
           className="hidden"
         />
-            className="hidden"
-          />
-        </label>
 
         {previewUrl && (
           <div className="mt-4">
