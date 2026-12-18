@@ -14,10 +14,13 @@ import {
 import { formatEventStats, generateId } from '../utils/storage.js';
 import { exportEventAttendanceExcel } from '../utils/exportExcel.js';
 import InvitationModal from './InvitationModal.jsx';
+import ImportGuestsModal from './ImportGuestsModal.jsx';
+import { extractTextFromImageWithTesseract } from '../utils/ocrGuests.js';
 
 export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showBulkForm, setShowBulkForm] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedGuest, setSelectedGuest] = useState(null);
   const [copiedId, setCopiedId] = useState('');
@@ -154,7 +157,7 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <button
           onClick={() => {
             setShowAddForm((v) => !v);
@@ -174,6 +177,28 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
         >
           <ListPlus className="w-4 h-4" />
           Masiva
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowImportModal(true);
+                setShowAddForm(false);
+                setShowBulkForm(false);
+              }}
+              className="inline-flex items-center justify-center gap-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-medium"
+            >
+              Foto
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowImportModal(true);
+                setShowAddForm(false);
+                setShowBulkForm(false);
+              }}
+              className="inline-flex items-center justify-center gap-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-medium"
+            >
+              Foto
         </button>
         <button
           onClick={handleExportExcel}
@@ -327,7 +352,28 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
         </div>
       )}
 
-      {selectedGuest && (
+{showImportModal && (
+        <ImportGuestsModal
+          event={event}
+          onClose={() => setShowImportModal(false)}
+          extractGuestsByImage={extractTextFromImageWithTesseract}
+          onImportGuests={async (newGuests) => {
+            const created = newGuests.map((g) => ({
+              id: generateId(),
+              name: g.name,
+              phone: g.phone || '',
+              passes: Math.max(1, Number(g.passes) || 1),
+              table: '',
+              checkedInCount: 0,
+              checkIns: [],
+            }));
+            onUpdateGuests((prev) => [...created, ...prev]);
+          }}
+        />
+      )}
+
+
+                  {selectedGuest && (
         <InvitationModal
           event={event}
           guest={selectedGuest}
