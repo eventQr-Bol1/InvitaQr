@@ -21,7 +21,7 @@ const EMPTY_FORM = {
   type: 'Matrimonio',
   date: '',
   time: '',
-  location: ''
+  location: '',
   staffCode: '',
 };
 
