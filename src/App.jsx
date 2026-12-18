@@ -11,6 +11,9 @@ import {
   saveEvents,
   saveTheme
 } from './utils/storage.js';
+import StaffCodeGate from './components/StaffCodeGate.jsx';
+import { findEventByStaffCode, normalizeStaffCode } from './utils/staffAccess.js';
+
 
 export default function App() {
   const [events, setEvents] = useState(() => loadEvents());
@@ -22,6 +25,8 @@ export default function App() {
   });
   const [tab, setTab] = useState('events');
   const [theme, setTheme] = useState(() => loadTheme());
+  const [staffSession, setStaffSession] = useState(null);
+  const [staffGateOpen, setStaffGateOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
@@ -39,7 +44,26 @@ export default function App() {
     else root.classList.remove('dark');
   }, [theme]);
 
+  const handleUnlockStaffCode = (rawCode) => {
+    if (!match) return false;
+    setStaffSession({
+      label: match.codeEntry.label || match.codeEntry.code,
+      eventId: match.event.id,
+    });
+    setActiveEventId(match.event.id);
+    setStaffGateOpen(false);
+    setTab('scanner');
+    return true;
+  };
+  const handleExitStaffSession = () => {
+    setStaffSession(null);
+    setStaffGateOpen(false);
+  };
   const activeEvent = useMemo(
+  const lockedEvent = useMemo(() => {
+    if (!staffSession) return activeEvent;
+    return events.find((e) => e.id === staffSession.eventId) || activeEvent;
+  }, [staffSession, events, activeEvent]);
     () => events.find((e) => e.id === activeEventId) || events[0] || null,
     [events, activeEventId]
   );
