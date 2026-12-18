@@ -18,194 +18,63 @@ export default function InvitationModal({ event, guest, onClose }) {
     const cleanName = guest.name
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .toLowerCase();
-    return `invitacion-${cleanName || 'pase'}-${guest.id.slice(0, 4)}.png`;
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'invitado';
+    return `Invitacion_${cleanName}_${guest.id.slice(0, 6)}.png`;
   };
 
   const buildInviteMessage = () => {
     return [
       `Hola *${guest.name}*, te invitamos a *${event.name}* (${event.type}).`,
-      event.date ? `Fecha: ${event.date}` : '',
-      event.time ? `Hora: ${event.time}` : '',
-      event.location ? `Lugar: ${event.location}` : '',
-      guest.table ? `Mesa/Zona: ${guest.table}` : '',
-      `Pases asignados: ${guest.passes}`,
-      `Código de acceso: ${guest.id.slice(0, 8).toUpperCase()}`,
-      '',
-      'Presenta el código QR adjunto al ingresar.'
+      event.date ? `Fecha: ${event.date}${event.time ? ` · ${event.time}` : ''}` : null,
+      event.location ? `Lugar: ${event.location}` : null,
+      `Codigo de acceso: *${guest.id}*`,
+      `Presenta este QR en la entrada para registrar tu asistencia.`
     ]
-      .filter((line, idx, arr) => line !== '' || arr[idx - 1] !== '')
+      .filter(Boolean)
       .join('\n');
   };
 
-const captureCard = async () => {
-  const rootEl = cardRef.current;
-  const replacements = [];
-  try {
-    if (rootEl) {
-      rootEl.querySelectorAll('canvas').forEach((c) => {
-        if (!c.width || !c.height) return;
-        const img = document.createElement('img');
-        img.src = c.toDataURL('image/png');
-        img.style.width = (c.clientWidth || c.width) + 'px';
-        img.style.height = (c.clientHeight || c.height) + 'px';
-        img.style.display = 'block';
-        c.parentNode.insertBefore(img, c);
-        const prevDisplay = c.style.display;
-        c.style.display = 'none';
-        replacements.push({ img, orig: c, prevDisplay });
+  const captureCard = async () => {
+    const rootEl = cardRef.current;
+    const replacements = [];
+    try {
+      if (rootEl) {
+        rootEl.querySelectorAll('canvas').forEach((c) => {
+          if (!c.width || !c.height) return;
+          const img = document.createElement('img');
+          img.src = c.toDataURL('image/png');
+          img.style.width = (c.clientWidth || c.width) + 'px';
+          img.style.height = (c.clientHeight || c.height) + 'px';
+          img.style.display = 'block';
+          c.parentNode.insertBefore(img, c);
+          const prevDisplay = c.style.display;
+          c.style.display = 'none';
+          replacements.push({ img, orig: c, prevDisplay });
+        });
+      }
+      const canvas = await html2canvas(rootEl, {
+        scale: 2,
+        backgroundColor: '#0f172a',
+        useCORS: true,
+        logging: false,
+      });
+      const dataUrl = canvas.toDataURL('image/png');
+      return {
+        dataUrl,
+        base64Data: dataUrl.split(',')[1],
+        fileName: makeFilename(),
+      };
+    } finally {
+      replacements.forEach(({ img, orig, prevDisplay }) => {
+        orig.style.display = prevDisplay;
+        if (img.parentNode) img.parentNode.removeChild(img);
       });
     }
-    const canvas = await html2canvas(rootEl, {
-      scale: 2,
-      backgroundColor: '#0f172a',
-      useCORS: true,
-      logging: false
-    });
-    const dataUrl = canvas.toDataURL('image/png');
-    return {
-      dataUrl,
-      base64Data: dataUrl.split(',')[1],
-      fileName: makeFilename()
-    };
-  } finally {
-    replacements.forEach(({ img, orig, prevDisplay }) => {
-      orig.style.display = prevDisplay;
-      if (img.parentNode) img.parentNode.removeChild(img);
-    });
-  }
-};
-  const cardRef = useRef(null);
-  const [busy, setBusy] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
-
-  const qrValue = buildQrPayload(event.id, guest.id);
-
-  const makeFilename = () => {
-    const cleanName = guest.name
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .toLowerCase();
-    return `invitacion-${cleanName || 'pase'}-${guest.id.slice(0, 4)}.png`;
   };
 
-  const buildInviteMessage = () => {
-    return [
-      `Hola *${guest.name}*, te invitamos a *${event.name}* (${event.type}).`,
-      event.date ? `Fecha: ${event.date}` : '',
-      event.time ? `Hora: ${event.time}` : '',
-      event.location ? `Lugar: ${event.location}` : '',
-      guest.table ? `Mesa/Zona: ${guest.table}` : '',
-      `Pases asignados: ${guest.passes}`,
-      `Código de acceso: ${guest.id.slice(0, 8).toUpperCase()}`,
-      '',
-      'Presenta el código QR adjunto al ingresar.'
-    ]
-      .filter((line, idx, arr) => line !== '' || arr[idx - 1] !== '')
-      .join('\n');
-  };
-
-const captureCard = async () => {
-  const rootEl = cardRef.current;
-  const canvas = await html2canvas(rootEl, {
-    scale: 2,
-    backgroundColor: '#0f172a',
-    useCORS: true,
-    logging: false
-  });
-  const ctx = canvas.getContext('2d');
-  const rootRect = rootEl.getBoundingClientRect();
-  const ratioX = canvas.width / Math.max(rootRect.width, 1);
-  const ratioY = canvas.height / Math.max(rootRect.height, 1);
-  const qrCanvases = rootEl.querySelectorAll('canvas');
-  qrCanvases.forEach((qrEl) => {
-    if (qrEl === canvas || !qrEl.width || !qrEl.height) return;
-    const qrRect = qrEl.getBoundingClientRect();
-    if (!qrRect.width || !qrRect.height) return;
-    const dx = (qrRect.left - rootRect.left) * ratioX;
-    const dy = (qrRect.top - rootRect.top) * ratioY;
-    const dw = qrRect.width * ratioX;
-    const dh = qrRect.height * ratioY;
-    ctx.save();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(dx, dy, dw, dh);
-    ctx.drawImage(qrEl, 0, 0, qrEl.width, qrEl.height, dx, dy, dw, dh);
-    ctx.restore();
-  });
-  const dataUrl = canvas.toDataURL('image/png');
-  return {
-    dataUrl,
-    base64Data: dataUrl.split(',')[1],
-    fileName: makeFilename()
-  };
-
-  const handleShareImageWithText = async () => {
-    if (!cardRef.current) return;
-    setBusy(true);
-    setStatusMsg('');
-    try {
-      const message = buildInviteMessage();
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(message);
-        }
-      } catch {
-        // Ignorar si el portapapeles no está disponible
-      }
-
-      const { dataUrl, base64Data, fileName } = await captureCard();
-
-      if (Capacitor.isNativePlatform()) {
-        try {
-          await Filesystem.writeFile({
-            path: `InvitaQR/${fileName}`,
-            data: base64Data,
-            directory: Directory.Documents,
-            recursive: true
-          });
-        } catch {
-          // Si falla Documentos, igual se comparte desde Cache
-        }
-
-        const cached = await Filesystem.writeFile({
-          path: fileName,
-          data: base64Data,
-          directory: Directory.Cache
-        });
-
-        await Share.share({
-          text: message,
-          files: [cached.uri],
-          dialogTitle: 'Elige WhatsApp para enviar QR + texto'
-        });
-        setStatusMsg('Texto copiado también al portapapeles por si deseas pegarlo.');
-      } else {
-        const blob = await (await fetch(dataUrl)).blob();
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], text: message });
-        } else {
-          const link = document.createElement('a');
-          link.download = fileName;
-          link.href = dataUrl;
-          link.click();
-        }
-      }
-    } catch (err) {
-      if (!String(err).toLowerCase().includes('cancel')) {
-        alert('No se pudo preparar la invitación para compartir.');
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSaveOnly = async () => {
-    if (!cardRef.current) return;
+  const handleDownload = async () => {
+    if (!cardRef.current || busy) return;
     setBusy(true);
     setStatusMsg('');
     try {
@@ -215,131 +84,183 @@ const captureCard = async () => {
           path: `InvitaQR/${fileName}`,
           data: base64Data,
           directory: Directory.Documents,
-          recursive: true
+          recursive: true,
         });
-        setStatusMsg(`Guardado en Documentos/InvitaQR/${fileName}`);
+        setStatusMsg(`Guardada en Documentos/InvitaQR/${fileName}`);
       } else {
         const link = document.createElement('a');
-        link.download = fileName;
         link.href = dataUrl;
+        link.download = fileName;
         link.click();
-        setStatusMsg('Imagen descargada.');
+        setStatusMsg(`Descargada ${fileName}`);
       }
-    } catch {
-      alert('No se pudo guardar la imagen en el dispositivo.');
+    } catch (err) {
+      setStatusMsg(err?.message || 'No se pudo guardar la imagen');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleDirectWhatsAppChat = () => {
-    const cleanPhone = (guest.phone || '').replace(/\D/g, '');
-    const message = buildInviteMessage();
-    const url = cleanPhone
-      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const handleShareImage = async () => {
+    if (!cardRef.current || busy) return;
+    setBusy(true);
+    setStatusMsg('');
+    try {
+      const { dataUrl, base64Data, fileName } = await captureCard();
+      if (Capacitor.isNativePlatform()) {
+        const saved = await Filesystem.writeFile({
+          path: `InvitaQR/${fileName}`,
+          data: base64Data,
+          directory: Directory.Cache,
+          recursive: true,
+        });
+        await Share.share({
+          title: event.name,
+          text: buildInviteMessage(),
+          files: [saved.uri],
+          dialogTitle: 'Compartir invitacion',
+        });
+      } else if (navigator.share && navigator.canShare) {
+        const res = await fetch(dataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: event.name,
+            text: buildInviteMessage(),
+            files: [file],
+          });
+        } else {
+          await navigator.share({
+            title: event.name,
+            text: buildInviteMessage(),
+          });
+        }
+      } else {
+        await handleDownload();
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        setStatusMsg(err?.message || 'No se pudo compartir');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleWhatsAppText = async () => {
+    const text = encodeURIComponent(buildInviteMessage());
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-semibold">Pase digital (guardado en la app)</h3>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-100 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Invitacion digital</h2>
+            <p className="text-xs text-slate-400">Listo para enviar o guardar en PNG</p>
+          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            aria-label="Cerrar"
           >
-            <X className="w-4 h-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-4">
-          <div
-            ref={cardRef}
-            className="rounded-2xl overflow-hidden bg-gradient-to-br from-indigo-950 via-slate-900 to-purple-950 text-white p-5 text-center border border-indigo-400/30 shadow-lg"
+        <div
+          ref={cardRef}
+          className="rounded-2xl border border-slate-700/80 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 text-center"
+        >
+          <p className="text-xs font-medium uppercase tracking-widest text-indigo-400">
+            {event.type || 'Evento'}
+          </p>
+          <h3 className="mt-1 text-xl font-bold text-white">{event.name}</h3>
+          <p className="mt-3 text-sm text-slate-300">
+            Invitado especial: <span className="font-semibold text-white">{guest.name}</span>
+          </p>
+
+          <div className="my-5 flex justify-center">
+            <div className="rounded-2xl bg-white p-4 shadow-lg">
+              <QRCodeCanvas
+                value={qrValue}
+                size={184}
+                bgColor="#ffffff"
+                fgColor="#0f172a"
+                level="M"
+              />
+            </div>
+          </div>
+
+          <p className="font-mono text-xs text-slate-400">ID: {guest.id}</p>
+
+          <div className="mt-4 space-y-1.5 border-t border-slate-800 pt-4 text-left text-xs text-slate-300">
+            {event.date && (
+              <div className="flex items-center gap-2">
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                <span>
+                  {event.date}
+                  {event.time ? ` · ${event.time}` : ''}
+                </span>
+              </div>
+            )}
+            {!event.date && event.time && (
+              <div className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                <span>{event.time}</span>
+              </div>
+            )}
+            {event.location && (
+              <div className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                <span>{event.location}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+            <Check className="h-4 w-4 shrink-0" />
+            <span>{statusMsg}</span>
+          </div>
+        )}
+
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleDownload}
+            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
           >
-            <p className="text-[10px] uppercase tracking-[0.25em] text-indigo-300 font-semibold">
-              {event.type}
-            </p>
-            <h4 className="text-xl font-bold mt-1 tracking-tight">{event.name}</h4>
+            <Download className="h-4 w-4" />
+            <span>Guardar</span>
+          </button>
 
-            <div className="my-4 bg-white rounded-2xl p-3 inline-flex items-center justify-center shadow-inner">
-              <QRCodeCanvas value={qrValue} size={170} level="H" includeMargin={false} style={{ width: 170, height: 170, display: "block" }} />
-            </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleShareImage}
+            className="flex items-center justify-center gap-2 rounded-xl bg-slate-800 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>Imagen</span>
+          </button>
 
-            <div className="space-y-1">
-              <p className="text-base font-semibold">{guest.name}</p>
-              <p className="text-xs text-indigo-200">
-                {guest.passes} {guest.passes === 1 ? 'pase' : 'pases'}
-                {guest.table ? ` · ${guest.table}` : ''}
-              </p>
-            </div>
-
-            <div className="mt-4 pt-3 border-t border-white/15 space-y-1 text-xs text-slate-200">
-              {(event.date || event.time) && (
-                <p className="flex items-center justify-center gap-2">
-                  <Calendar className="w-3.5 h-3.5 text-indigo-300" />
-                  <span>{event.date || 'Por confirmar'}</span>
-                  {event.time && (
-                    <>
-                      <Clock className="w-3.5 h-3.5 text-indigo-300 ml-1" />
-                      <span>{event.time}</span>
-                    </>
-                  )}
-                </p>
-              )}
-              {event.location && (
-                <p className="flex items-center justify-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-                  <span>{event.location}</span>
-                </p>
-              )}
-            </div>
-
-            <p className="mt-3 text-[10px] font-mono text-indigo-300/80">
-              ID: {guest.id.slice(0, 8).toUpperCase()}
-            </p>
-          </div>
-
-          <div className="space-y-2 mt-4">
-            <button
-              onClick={handleShareImageWithText}
-              disabled={busy}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <Share2 className="w-4 h-4" />
-              {busy ? 'Preparando invitación...' : 'Enviar QR + texto (WhatsApp)'}
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={handleSaveOnly}
-                disabled={busy}
-                className="py-2 rounded-xl bg-indigo-600 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Guardar PNG
-              </button>
-              <button
-                onClick={handleDirectWhatsAppChat}
-                className="py-2 rounded-xl border border-emerald-500 text-emerald-700 dark:text-emerald-300 text-xs font-medium inline-flex items-center justify-center gap-1.5"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                Chat directo (texto)
-              </button>
-            </div>
-          </div>
-
-          {statusMsg && (
-            <p className="mt-2.5 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl px-3 py-1.5 flex items-center justify-center gap-1.5 text-center">
-              <Check className="w-3.5 h-3.5 shrink-0" />
-              <span>{statusMsg}</span>
-            </p>
-          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleWhatsAppText}
+            className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>WhatsApp</span>
+          </button>
         </div>
       </div>
     </div>
   );
-}
 }
