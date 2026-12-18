@@ -1,3 +1,4 @@
+import { isClientApp } from '../utils/appMode';
 import React, { useState } from 'react';
 import StaffLinkModal, { generateStaffPin } from './StaffLinkModal';
 import StaffJoinModal from './StaffJoinModal';
@@ -38,6 +39,7 @@ export default function EventsView({
   const [form, setForm] = useState(EMPTY_FORM);
   const [exportingId, setExportingId] = useState('');
   const [staffLinkEvent, setStaffLinkEvent] = useState(null);
+  const canManageEvents = !isClientApp;
   const [joinModalOpen, setJoinModalOpen] = useState(false);
 
   const openNew = () => {

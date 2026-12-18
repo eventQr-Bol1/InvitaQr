@@ -1,3 +1,4 @@
+import { isClientApp, CLIENT_EVENT_STORAGE_KEY } from '../utils/appMode';
 import { supabase } from '../utils/supabaseClient';
 import React, { useEffect, useRef, useState } from 'react';
 

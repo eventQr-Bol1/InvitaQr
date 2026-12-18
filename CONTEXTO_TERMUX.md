@@ -1,13 +1,9 @@
-# Contexto InvitaQr (Termux)
+# Contexto InvitaQr
 
-- Repo: eventQr-Bol1/InvitaQr (rama main)
-- Entorno: Termux en Android sin `node` ni `python3` (usar `awk`, `sed`, `cat <<'EOF'`, `git`, `gh`).
-- Workflow: `build-apk.yml` (disparar con `gh workflow run -R eventQr-Bol1/InvitaQr`).
-
-## Piezas trabajadas
-- `src/utils/guestListParser.js`: `parseNameAndPasses` para casos como `"Julio Sapag - 2 pases"`.
-- `src/utils/readXlsxFile.js`: `parseXlsxFileToTable(file)`.
-- `src/components/ImportGuestsModal.jsx`: cámara + Excel + parser de pases.
-- `src/utils/venueHub.js` y `src/components/CentralHubView.jsx`: locales, salones, eventos y QR de local.
-- `src/utils/hubPersistence.js`: respaldo local y exportar/importar JSON.
-- `package.json`: agregado `@supabase/supabase-js`.
+- **Repo**: `eventQr-Bol1/InvitaQr` (local: `~/invita-qr`)
+- **Supabase**: proyecto `txjauhzsvralizenybbg` (`eventQr-Bol1's Project`), URL `https://txjauhzsvralizenybbg.supabase.co`
+- **Tablas**: `venues`, `halls`, `events` (índice `events_staff_code_idx` en `staff_code`), `guests`, `checkins`
+- **Seguridad**: RLS habilitado y políticas `anon_all_*` aplicadas; usar clave pública (`publishable` o `anon` legacy), **nunca** `sb_secret_*`
+- **GitHub Secrets**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- **Workflows**: `build-apk.yml` (admin) y variante cliente con `VITE_APP_MODE=client`
+- **Flujo acordado**: variante cliente compilada aparte (APK acotado a evento vinculado por PIN/`staff_code`: añadir invitados, generar QR, escanear check-in; sin crear/editar eventos ni panel admin)
