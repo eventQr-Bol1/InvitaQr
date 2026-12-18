@@ -73,14 +73,32 @@ export default function App() {
   }, [staffSession, events, activeEvent]);
 
   const handleSaveEvent = (eventData) => {
+    const staffCodeVal = eventData.staff_code ?? eventData.staffCode ?? null;
+    const normalizedEvent = { ...eventData, staffCode: staffCodeVal || '', staff_code: staffCodeVal };
     setEvents((prev) => {
-      const exists = prev.some((e) => e.id === eventData.id);
-      if (exists) {
-        return prev.map((e) => (e.id === eventData.id ? { ...e, ...eventData } : e));
-      }
-      return [{ ...eventData, guests: [] }, ...prev];
+      const exists = prev.some((e) => e.id === normalizedEvent.id);
+      if (exists) return prev.map((e) => (e.id === normalizedEvent.id ? { ...e, ...normalizedEvent } : e));
+      return [{ ...normalizedEvent, guests: [] }, ...prev];
     });
-    setActiveEventId(eventData.id);
+    setActiveEventId(normalizedEvent.id);
+    if (supabase && normalizedEvent.id) {
+      supabase.from('events').upsert({
+        id: normalizedEvent.id,
+        name: normalizedEvent.name ?? '',
+        type: normalizedEvent.type ?? null,
+        date: normalizedEvent.date ?? null,
+        time: normalizedEvent.time ?? null,
+        location: normalizedEvent.location ?? null,
+        venue_id: normalizedEvent.venue_id ?? normalizedEvent.venueId ?? null,
+        hall_id: normalizedEvent.hall_id ?? normalizedEvent.hallId ?? null,
+        staff_code: staffCodeVal,
+      }, { onConflict: 'id' }).then(({ error }) => { if (error) console.warn('Sync event upsert warning:', error.message); });
+    }
+  };
+  const handleJoinEvent = (matchedEv) => {
+    if (!matchedEv?.id) return;
+    handleSaveEvent(matchedEv);
+    setTab('guests');
   };
 
   const handleDeleteEvent = (id) => {
@@ -193,6 +211,7 @@ export default function App() {
               setTab('guests');
             }}
             onSaveEvent={handleSaveEvent}
+            onJoinEvent={handleJoinEvent}
             onDeleteEvent={handleDeleteEvent}
           />
         )}

@@ -1,3 +1,4 @@
+import { supabase } from '../utils/supabaseClient';
 import React, { useEffect, useRef, useState } from 'react';
 
 export default function StaffJoinModal({ open, events = [], onClose, onJoinEvent }) {
@@ -77,6 +78,24 @@ export default function StaffJoinModal({ open, events = [], onClose, onJoinEvent
       return;
     }
 
+    if (supabase) {
+      setStatus('Buscando evento en la nube...');
+      (async () => {
+        try {
+          let query = supabase.from('events').select('*');
+          if (parsed && parsed.app === 'invita-qr' && parsed.eventId) query = query.eq('id', parsed.eventId);
+          else if (pinOnly) query = query.eq('staff_code', pinOnly);
+          const { data, error: dbErr } = await query.limit(1);
+          const remoteEv = Array.isArray(data) ? data[0] : null;
+          if (!dbErr && remoteEv) {
+            const normalized = { ...remoteEv, staffCode: remoteEv.staff_code || remoteEv.staffCode || pinOnly };
+            stopCamera(); setError(''); setStatus(`Vinculado a: ${normalized.name || 'Evento'}`);
+            onJoinEvent?.(normalized, normalized.staffCode); return;
+          }
+        } catch (_) {}
+        setStatus(''); setError('PIN no encontrado. Verifica que el evento exista o sincroniza primero.');
+      })(); return;
+    }
     setError('PIN no encontrado. Verifica que el evento exista o sincroniza primero.');
   };
 

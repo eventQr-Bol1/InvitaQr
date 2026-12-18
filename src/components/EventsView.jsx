@@ -31,6 +31,7 @@ export default function EventsView({
   activeEventId,
   onSelectEvent,
   onSaveEvent,
+  onJoinEvent,
   onDeleteEvent
 }) {
   const [showForm, setShowForm] = useState(false);
@@ -305,7 +306,7 @@ export default function EventsView({
         onClose={() => setJoinModalOpen(false)}
         onJoinEvent={(matchedEv) => {
           setJoinModalOpen(false);
-          if (typeof onSelectEvent === 'function') onSelectEvent(matchedEv.id);
+          if (typeof onJoinEvent === 'function') { onJoinEvent(matchedEv); } else if (typeof onSelectEvent === 'function') { onSelectEvent(matchedEv.id); }
         }}
       />
       <StaffLinkModal
