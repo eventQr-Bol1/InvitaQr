@@ -79,6 +79,12 @@ jobs:
           grep -nE "applicationId|namespace" "$GRADLE_FILE" || true
           grep -n "app_name" "$STRINGS_FILE" || true
           grep -n "fileprovider" "$MANIFEST_FILE" || true
+          CAP_JSON="android/app/src/main/assets/capacitor.config.json"
+          if [ -f "$CAP_JSON" ]; then
+            sed -i "s/\"appId\":[[:space:]]*\"[^\"]*\"/\"appId\": \"$CLIENT_APP_ID\"/" "$CAP_JSON"
+            sed -i "s/\"appName\":[[:space:]]*\"[^\"]*\"/\"appName\": \"$CLIENT_APP_NAME\"/" "$CAP_JSON"
+            grep -nE "appId|appName" "$CAP_JSON" || true
+          fi
 
       - name: Assemble release APK
         run: cd android && ./gradlew assembleRelease --no-daemon
