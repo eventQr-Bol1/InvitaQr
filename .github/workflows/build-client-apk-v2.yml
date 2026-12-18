@@ -1,0 +1,132 @@
+name: Build Client Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-client:
+    runs-on: ubuntu-latest
+    env:
+      VITE_APP_MODE: client
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      CLIENT_APP_ID: com.invitaqr.cliente
+      CLIENT_APP_NAME: InvitaQr Cliente
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build client web bundle
+        run: npm run build
+
+      - name: Ensure Capacitor Android platform exists
+        run: |
+          if [ ! -f android/app/build.gradle ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-invitaqr-cliente-v1
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Isolate client package, manifest and label
+        run: |
+          GRADLE_FILE="android/app/build.gradle"
+          STRINGS_FILE="android/app/src/main/res/values/strings.xml"
+          MANIFEST_FILE="android/app/src/main/AndroidManifest.xml"
+
+          OLD_ID=$(sed -n 's/.*applicationId[[:space:]]*["'\'']\([^"'\'']*\)["'\''].*/\1/p' "$GRADLE_FILE" | head -n1)
+          echo "ID original: $OLD_ID -> Nuevo: $CLIENT_APP_ID"
+
+          sed -i "s/applicationId \"[^\"]*\"/applicationId \"$CLIENT_APP_ID\"/" "$GRADLE_FILE"
+          sed -i "s/namespace \"[^\"]*\"/namespace \"$CLIENT_APP_ID\"/" "$GRADLE_FILE"
+          sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$CLIENT_APP_NAME</string>|" "$STRINGS_FILE"
+
+          if [ -n "$OLD_ID" ] && [ "$OLD_ID" != "$CLIENT_APP_ID" ]; then
+            sed -i "s/${OLD_ID}\.fileprovider/${CLIENT_APP_ID}.fileprovider/g" "$MANIFEST_FILE"
+            OLD_JAVA_DIR="android/app/src/main/java/$(echo "$OLD_ID" | tr '.' '/')"
+            NEW_JAVA_DIR="android/app/src/main/java/$(echo "$CLIENT_APP_ID" | tr '.' '/')"
+            if [ -d "$OLD_JAVA_DIR" ]; then
+              mkdir -p "$NEW_JAVA_DIR"
+              cp -r "$OLD_JAVA_DIR"/* "$NEW_JAVA_DIR"/
+              grep -rl "$OLD_ID" "$NEW_JAVA_DIR" | xargs -r sed -i "s/$OLD_ID/$CLIENT_APP_ID/g"
+        rm -rf "$OLD_JAVA_DIR"
+        node - <<'EOF'
+        const fs = require("fs");
+        for (const f of ["android/app/src/main/assets/capacitor.config.json", "capacitor.config.json"]) {
+          if (fs.existsSync(f)) {
+            const j = JSON.parse(fs.readFileSync(f, "utf8"));
+            j.appId = process.env.CLIENT_APP_ID;
+            j.appName = process.env.CLIENT_APP_NAME;
+            fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
+          }
+        }
+        EOF
+            fi
+          fi
+
+          grep -nE "applicationId|namespace" "$GRADLE_FILE" || true
+          grep -n "app_name" "$STRINGS_FILE" || true
+          grep -n "fileprovider" "$MANIFEST_FILE" || true
+
+      - name: Assemble release APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+
+      - name: Sign release APK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ZIPALIGN=$(find "$SDK_ROOT/build-tools" -name zipalign -type f | sort -V | tail -n1)
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          echo "zipalign: $ZIPALIGN"
+          echo "apksigner: $APKSIGNER"
+
+          UNSIGNED_APK=$(ls android/app/build/outputs/apk/release/*unsigned.apk | head -n1)
+          ALIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-aligned.apk"
+          SIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk"
+
+          keytool -genkeypair -v \
+            -keystore client-release.keystore \
+            -alias invitaqr_cliente \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass invitaqr123 -keypass invitaqr123 \
+            -dname "CN=InvitaQr Cliente, OU=Mobile, O=InvitaQr, L=Santa Cruz, S=SC, C=BO"
+
+          "$ZIPALIGN" -p -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$APKSIGNER" sign \
+            --ks client-release.keystore \
+            --ks-key-alias invitaqr_cliente \
+            --ks-pass pass:invitaqr123 \
+            --key-pass pass:invitaqr123 \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          "$APKSIGNER" verify --verbose "$SIGNED_APK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InvitaQr-Cliente-APK
+          path: android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk
