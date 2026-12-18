@@ -1,5 +1,5 @@
 import { fetchGuestsFromExcelUrl } from '../utils/importExcelFromUrl.js';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Camera, Plus, Trash2, Check } from 'lucide-react';
 import { imageFileToCompressedDataUrl } from '../utils/imageCompressor.js';
 import { parseOcrLines, normalizePhone } from '../utils/guestListParser.js';
