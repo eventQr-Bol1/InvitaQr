@@ -19,6 +19,8 @@ window.addEventListener('unhandledrejection', (event) => {
   showFatalOverlay('Unhandled Rejection', reason?.stack || reason?.message || String(reason));
 });
 
+document.title = 'BOOT_OK';
+console.info('BOOT_OK');
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ClientErrorBoundary>
