@@ -23,7 +23,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
 
       - name: Install dependencies
         run: |
@@ -42,6 +41,16 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-invitaqr-cliente-v1
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Isolate client package, manifest and label
         run: |
