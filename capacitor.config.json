@@ -1,6 +1,6 @@
 {
-  "appId": "com.tuadmin.staffqr",
-  "appName": "Staff QR",
+  "appId": "com.tuadmin.invitaqr",
+  "appName": "InvitaQr",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
