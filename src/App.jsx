@@ -44,22 +44,10 @@ export default function App() {
     else root.classList.remove('dark');
   }, [theme]);
 
-  const handleUnlockStaffCode = (rawCode) => {
-    if (!match) return false;
-    setStaffSession({
-      label: match.codeEntry.label || match.codeEntry.code,
-      eventId: match.event.id,
-    });
-    setActiveEventId(match.event.id);
-    setStaffGateOpen(false);
-    setTab('scanner');
-    return true;
-  };
   const handleExitStaffSession = () => {
     setStaffSession(null);
     setStaffGateOpen(false);
   };
-  const activeEvent = useMemo(
   const handleUnlockStaffCode = (rawCode) => {
     const match = findEventByStaffCode(events, rawCode);
     if (!match) return false;
@@ -70,19 +58,19 @@ export default function App() {
     });
     setActiveEventId(match.event.id);
     setStaffGateOpen(false);
+    setTab('scanner');
     return true;
   };
-  const handleExitStaffSession = () => {
-    setStaffSession(null);
-    setStaffGateOpen(false);
-  };
+
+  const activeEvent = useMemo(
+    () => events.find((e) => e.id === activeEventId) || events[0] || null,
+    [events, activeEventId]
+  );
+
   const lockedEvent = useMemo(() => {
     if (!staffSession) return activeEvent;
     return events.find((e) => e.id === staffSession.eventId) || activeEvent;
   }, [staffSession, events, activeEvent]);
-    () => events.find((e) => e.id === activeEventId) || events[0] || null,
-    [events, activeEventId]
-  );
 
   const handleSaveEvent = (eventData) => {
     setEvents((prev) => {
