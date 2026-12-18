@@ -126,5 +126,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: InvitaQr-Cliente-APK
+          name: app-debug.apk
           path: android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk
