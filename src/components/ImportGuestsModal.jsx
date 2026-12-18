@@ -11,12 +11,12 @@ async function defaultExtractGuests(dataUrl) {
 }
 
 export default function ImportGuestsModal({
-  const docInputRef = useRef(null);
   event,
   onClose,
   onImportGuests,
   extractGuestsByImage = defaultExtractGuests,
 }) {
+  const docInputRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [rawText, setRawText] = useState('');
   const [rows, setRows] = useState([]);
