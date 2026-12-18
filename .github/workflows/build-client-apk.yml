@@ -14,13 +14,25 @@ jobs:
       CLIENT_APP_NAME: InvitaQr Cliente
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npx cap sync android
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build client web bundle
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
       - name: Rename client package and launcher label
         run: |
           GRADLE_FILE="android/app/build.gradle"
@@ -30,7 +42,10 @@ jobs:
           sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$CLIENT_APP_NAME</string>|" "$STRINGS_FILE"
           grep -nE "applicationId|namespace" "$GRADLE_FILE"
           grep -n "app_name" "$STRINGS_FILE"
-      - run: cd android && ./gradlew assembleRelease
+
+      - name: Assemble release APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+
       - uses: actions/upload-artifact@v4
         with:
           name: InvitaQr-Cliente-APK
