@@ -83,7 +83,33 @@ jobs:
       - name: Assemble release APK
         run: cd android && ./gradlew assembleRelease --no-daemon
 
+      - name: Sign release APK
+        run: |
+          BUILD_TOOLS=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -maxdepth 3 -path "*/build-tools/*" | sort -V | tail -n1)
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          UNSIGNED_APK=$(ls android/app/build/outputs/apk/release/*unsigned.apk | head -n1)
+          ALIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-aligned.apk"
+          SIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk"
+
+          keytool -genkeypair -v \
+            -keystore client-release.keystore \
+            -alias invitaqr_cliente \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass invitaqr123 -keypass invitaqr123 \
+            -dname "CN=InvitaQr Cliente, OU=Mobile, O=InvitaQr, L=Santa Cruz, S=SC, C=BO"
+
+          "$ZIPALIGN" -p -f -v 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$APKSIGNER" sign \
+            --ks client-release.keystore \
+            --ks-key-alias invitaqr_cliente \
+            --ks-pass pass:invitaqr123 \
+            --key-pass pass:invitaqr123 \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          "$APKSIGNER" verify --verbose "$SIGNED_APK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: InvitaQr-Cliente-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk
