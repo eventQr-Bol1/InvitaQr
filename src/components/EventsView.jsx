@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import StaffLinkModal, { generateStaffPin } from './StaffLinkModal';
+import StaffJoinModal from './StaffJoinModal';
 import {
   Plus,
   Pencil,
@@ -36,6 +37,7 @@ export default function EventsView({
   const [form, setForm] = useState(EMPTY_FORM);
   const [exportingId, setExportingId] = useState('');
   const [staffLinkEvent, setStaffLinkEvent] = useState(null);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
 
   const openNew = () => {
     setForm({ ...EMPTY_FORM, id: generateId() });
@@ -94,6 +96,13 @@ export default function EventsView({
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium active:scale-95 transition"
         >
           <Plus className="w-4 h-4" />
+              <button
+                type="button"
+                onClick={() => setJoinModalOpen(true)}
+                className="rounded-xl border border-emerald-500/50 bg-emerald-600/20 px-3 py-2 text-xs font-semibold text-emerald-200"
+              >
+                Escanear / PIN
+              </button>
           Nuevo evento
         </button>
       </div>
@@ -290,6 +299,15 @@ export default function EventsView({
           })}
         </div>
       )}
+      <StaffJoinModal
+        open={joinModalOpen}
+        events={events}
+        onClose={() => setJoinModalOpen(false)}
+        onJoinEvent={(matchedEv) => {
+          setJoinModalOpen(false);
+          if (typeof onSelectEvent === 'function') onSelectEvent(matchedEv.id);
+        }}
+      />
       <StaffLinkModal
         open={Boolean(staffLinkEvent)}
         event={staffLinkEvent}
