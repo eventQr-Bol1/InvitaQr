@@ -196,7 +196,7 @@ const captureCard = async () => {
             <h4 className="text-xl font-bold mt-1 tracking-tight">{event.name}</h4>
 
             <div className="my-4 bg-white rounded-2xl p-3 inline-flex items-center justify-center shadow-inner">
-              <QRCodeCanvas value={qrValue} size={170} level="H" includeMargin={false} />
+              <QRCodeCanvas value={qrValue} size={170} level="H" includeMargin={false} style={{ width: 170, height: 170, display: "block" }} />
             </div>
 
             <div className="space-y-1">
