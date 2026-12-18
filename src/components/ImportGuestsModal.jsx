@@ -1,3 +1,4 @@
+import { fetchGuestsFromExcelUrl } from '../utils/importExcelFromUrl.js';
 import React, { useState } from 'react';
 import { X, Camera, Plus, Trash2, Check } from 'lucide-react';
 import { imageFileToCompressedDataUrl } from '../utils/imageCompressor.js';
@@ -18,6 +19,9 @@ export default function ImportGuestsModal({
   const [previewUrl, setPreviewUrl] = useState('');
   const [rawText, setRawText] = useState('');
   const [rows, setRows] = useState([]);
+  const [showExcelUrl, setShowExcelUrl] = useState(false);
+  const [excelUrl, setExcelUrl] = useState('');
+  const [loadingExcelUrl, setLoadingExcelUrl] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -78,6 +82,41 @@ export default function ImportGuestsModal({
 
   const removeRow = (tempId) => {
     setRows((prev) => prev.filter((r) => r.tempId !== tempId));
+  };
+
+  const handleOpenExcelPaste = async () => {
+    setShowExcelUrl(true);
+    setErrorMsg('');
+    try {
+      if (navigator?.clipboard?.readText) {
+        const clip = (await navigator.clipboard.readText() || '').trim();
+        if (clip) setExcelUrl(clip);
+      }
+    } catch (_) {}
+  };
+
+  const handleFetchExcelUrl = async () => {
+    if (!excelUrl.trim()) {
+      setErrorMsg('Pega primero el enlace del Excel.');
+      return;
+    }
+    setLoadingExcelUrl(true);
+    setErrorMsg('');
+    try {
+      const imported = await fetchGuestsFromExcelUrl(excelUrl.trim());
+      setRows(imported.map((item, idx) => ({
+        tempId: `url-${Date.now()}-${idx}`,
+        name: item.name,
+        passes: Math.max(1, Number(item.passes) || 1),
+        phone: normalizePhone(item.phone || ''),
+        table: String(item.table || '').trim(),
+        selected: true,
+      })));
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo leer el enlace de Excel.');
+    } finally {
+      setLoadingExcelUrl(false);
+    }
   };
 
   const handleConfirmImport = async () => {
@@ -198,6 +237,34 @@ export default function ImportGuestsModal({
             </button>
           </div>
 
+      <div className="mb-3 space-y-2">
+        <button
+          type="button"
+          onClick={handleOpenExcelPaste}
+          className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300"
+        >
+          Pegar enlace Excel
+        </button>
+        {showExcelUrl && (
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={excelUrl}
+              onChange={(e) => setExcelUrl(e.target.value)}
+              placeholder="Pega aquí el enlace de Excel o Google Sheets"
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+            />
+            <button
+              type="button"
+              disabled={loadingExcelUrl}
+              onClick={handleFetchExcelUrl}
+              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {loadingExcelUrl ? 'Jalando...' : 'Jalar'}
+            </button>
+          </div>
+        )}
+      </div>
           {rows.map((row) => (
             <div
               key={row.tempId}
