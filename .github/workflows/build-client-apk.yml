@@ -30,8 +30,12 @@ jobs:
       - name: Build client web bundle
         run: npm run build
 
-      - name: Sync Capacitor Android
-        run: npx cap sync android
+      - name: Ensure Capacitor Android platform exists
+        run: |
+          if [ ! -f android/app/build.gradle ]; then
+            npx cap add android
+          fi
+          npx cap sync android
 
       - name: Isolate client package, manifest and label
         run: |
@@ -64,8 +68,7 @@ jobs:
       - name: Assemble release APK
         run: cd android && ./gradlew assembleRelease --no-daemon
 
-      - name: Upload Client APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: InvitaQr-Cliente-APK
           path: android/app/build/outputs/apk/release/*.apk
