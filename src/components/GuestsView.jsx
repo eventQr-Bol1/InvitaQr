@@ -14,6 +14,8 @@ import {
 import { formatEventStats, generateId } from '../utils/storage.js';
 import { exportEventAttendanceExcel } from '../utils/exportExcel.js';
 import InvitationModal from './InvitationModal.jsx';
+import ExcelDirectView from './ExcelDirectView.jsx';
+import { buildAttendanceSheetData } from '../utils/excelRows.js';
 import ImportGuestsModal from './ImportGuestsModal.jsx';
 import { extractTextFromImageWithTesseract } from '../utils/ocrGuests.js';
 
@@ -21,6 +23,7 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showBulkForm, setShowBulkForm] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [openDirectExcel, setOpenDirectExcel] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedGuest, setSelectedGuest] = useState(null);
   const [copiedId, setCopiedId] = useState('');
@@ -70,17 +73,8 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
     }
   };
 
-  const handleExportExcel = async () => {
-    setExporting(true);
-    try {
-      await exportEventAttendanceExcel(event);
-    } catch (err) {
-      if (!String(err).toLowerCase().includes('cancel')) {
-        alert('No se pudo exportar el listado de asistencia a Excel.');
-      }
-    } finally {
-      setExporting(false);
-    }
+  const handleExportExcel = () => {
+    setOpenDirectExcel(true);
   };
 
   const handleAddGuest = (e) => {
@@ -373,7 +367,17 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
       )}
 
 
-                  {selectedGuest && (
+{openDirectExcel && (
+        <ExcelDirectView
+          title={`Asistencia — ${event?.name || 'Evento'}`}
+          excelUrl={event?.excelUrl}
+          fallbackData={!event?.excelUrl ? buildAttendanceSheetData(event) : undefined}
+          onDownload={() => exportEventAttendanceExcel(event)}
+          onBack={() => setOpenDirectExcel(false)}
+        />
+      )}
+
+                        {selectedGuest && (
         <InvitationModal
           event={event}
           guest={selectedGuest}
