@@ -1,0 +1,8 @@
+{
+  "appId": "com.tuadmin.staffqr",
+  "appName": "Staff QR",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
