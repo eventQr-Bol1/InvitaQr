@@ -2,7 +2,7 @@ import { fetchGuestsFromExcelUrl } from '../utils/importExcelFromUrl.js';
 import React, { useState, useRef } from 'react';
 import { X, Camera, Plus, Trash2, Check } from 'lucide-react';
 import { imageFileToCompressedDataUrl } from '../utils/imageCompressor.js';
-import { parseOcrLines, normalizePhone } from '../utils/guestListParser.js';
+import { parseOcrLines, normalizePhone , parseNameAndPasses } from '../utils/guestListParser.js';
 
 async function defaultExtractGuests(dataUrl) {
   throw new Error(
@@ -64,14 +64,14 @@ export default function ImportGuestsModal({
     return lines.slice(1).map((line, idx) => {
       const sep = line.includes(';') ? ';' : ',';
       const cols = line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
-      const name = cols[0] || '';
+      const { name, passes } = parseNameAndPasses(cols[0] || '', cols[3], 1);
       if (!name) return null;
       return {
         tempId: `csv-${Date.now()}-${idx}`,
         name,
-        passes: Math.max(1, Number((cols[3] || '1').replace(/[^\d]/g, '')) || 1),
         phone: normalizePhone(cols[1] || ''),
         table: cols[2] || '',
+          passes,
         selected: true,
       };
     }).filter(Boolean);
@@ -107,15 +107,14 @@ export default function ImportGuestsModal({
       const idxTable = findCol(['table', 'mesa', 'zona'], 2);
       const idxPasses = findCol(['passes', 'pases', 'boletos'], 3);
       const mapped = rawMatrix.map((r, idx) => {
-        const name = String(r?.[idxName] ?? '').trim();
+        const { name, passes } = parseNameAndPasses(r?.[idxName], r?.[idxPasses], 1);
         if (!name) return null;
-        const rawPasses = String(r?.[idxPasses] ?? '1').replace(/[^\d]/g, '');
         return {
           tempId: `doc-${Date.now()}-${idx}`,
           name,
-          passes: Math.max(1, Number(rawPasses) || 1),
           phone: normalizePhone(String(r?.[idxPhone] ?? '').trim()),
           table: String(r?.[idxTable] ?? '').trim(),
+          passes,
           selected: true,
         };
       }).filter(Boolean);
@@ -177,8 +176,7 @@ export default function ImportGuestsModal({
       const imported = await fetchGuestsFromExcelUrl(excelUrl.trim());
       setRows(imported.map((item, idx) => ({
         tempId: `url-${Date.now()}-${idx}`,
-        name: item.name,
-        passes: Math.max(1, Number(item.passes) || 1),
+          ...parseNameAndPasses(item.name, item.passes, 1),
         phone: normalizePhone(item.phone || ''),
         table: String(item.table || '').trim(),
         selected: true,

@@ -35,3 +35,28 @@ export function parseOcrLines(rawText = '') {
       };
     });
 }
+
+export function parseNameAndPasses(rawName, rawPasses, fallback = 1, maxPasses = 50) {
+  const sourceText = String(rawName ?? '').trim();
+  const explicitMatch = String(rawPasses ?? '')
+    .trim()
+    .replace(',', '.')
+    .match(/\d+/);
+
+  const inlineMatch = sourceText.match(
+    /(?:\s*[-–—|+/]\s*|\s*\(?\s*\+\s*|\s*\(\s*)(\d+)\s*(?:pases?|personas?|boletos?|entradas?|pax|x)?\s*\)?\s*$/i
+  );
+
+  const chosenNumber = explicitMatch
+    ? Number(explicitMatch[0])
+    : inlineMatch
+      ? Number(inlineMatch[1])
+      : Number(fallback) || 1;
+
+  const passes = Math.min(Math.max(1, Math.floor(chosenNumber)), maxPasses);
+  const name = inlineMatch
+    ? sourceText.replace(inlineMatch[0], '').trim()
+    : sourceText;
+
+  return { name: name || sourceText, passes };
+}
