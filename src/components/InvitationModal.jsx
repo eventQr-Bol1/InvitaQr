@@ -77,16 +77,6 @@ const captureCard = async () => {
     });
   }
 };
-import React, { useRef, useState } from 'react';
-import { X, Download, Share2, MessageCircle, Calendar, Clock, MapPin, Check } from 'lucide-react';
-import { QRCodeCanvas } from 'qrcode.react';
-import html2canvas from 'html2canvas';
-import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
-import { buildQrPayload } from '../utils/storage.js';
-
-export default function InvitationModal({ event, guest, onClose }) {
   const cardRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
