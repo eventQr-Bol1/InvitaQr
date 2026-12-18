@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import StaffLinkModal, { generateStaffPin } from './StaffLinkModal';
 import {
   Plus,
   Pencil,
@@ -21,6 +22,7 @@ const EMPTY_FORM = {
   date: '',
   time: '',
   location: ''
+  staffCode: '',
 };
 
 export default function EventsView({
@@ -33,6 +35,7 @@ export default function EventsView({
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [exportingId, setExportingId] = useState('');
+  const [staffLinkEvent, setStaffLinkEvent] = useState(null);
 
   const openNew = () => {
     setForm({ ...EMPTY_FORM, id: generateId() });
@@ -224,6 +227,21 @@ export default function EventsView({
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ensuredCode = ev.staffCode || ev.staff_code || generateStaffPin(6);
+                    const updatedEv = { ...ev, staffCode: ensuredCode, staff_code: ensuredCode };
+                    if (!ev.staffCode && !ev.staff_code && typeof onSaveEvent === 'function') {
+                      onSaveEvent(updatedEv);
+                    }
+                    setStaffLinkEvent(updatedEv);
+                  }}
+                  className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                  title="Vincular trabajadores por PIN o QR"
+                >
+                  Staff / QR
+                </button>
                   </div>
                 </div>
 
@@ -272,6 +290,18 @@ export default function EventsView({
           })}
         </div>
       )}
+      <StaffLinkModal
+        open={Boolean(staffLinkEvent)}
+        event={staffLinkEvent}
+        onClose={() => setStaffLinkEvent(null)}
+        onRegeneratePin={(eventId, newPin) => {
+          const currentEv = events.find((e) => e.id === eventId);
+          if (currentEv && typeof onSaveEvent === 'function') {
+            onSaveEvent({ ...currentEv, staffCode: newPin, staff_code: newPin });
+          }
+          setStaffLinkEvent((prev) => (prev && prev.id === eventId ? { ...prev, staffCode: newPin, staff_code: newPin } : prev));
+        }}
+      />
     </div>
   );
 }
