@@ -85,9 +85,12 @@ jobs:
 
       - name: Sign release APK
         run: |
-          BUILD_TOOLS=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" -maxdepth 3 -path "*/build-tools/*" | sort -V | tail -n1)
-          ZIPALIGN="$BUILD_TOOLS/zipalign"
-          APKSIGNER="$BUILD_TOOLS/apksigner"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ZIPALIGN=$(find "$SDK_ROOT/build-tools" -name zipalign -type f | sort -V | tail -n1)
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n1)
+          echo "zipalign: $ZIPALIGN"
+          echo "apksigner: $APKSIGNER"
+
           UNSIGNED_APK=$(ls android/app/build/outputs/apk/release/*unsigned.apk | head -n1)
           ALIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-aligned.apk"
           SIGNED_APK="android/app/build/outputs/apk/release/InvitaQr-Cliente-signed.apk"
