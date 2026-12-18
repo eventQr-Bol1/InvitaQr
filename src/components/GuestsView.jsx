@@ -357,7 +357,7 @@ export default function GuestsView({ event, onUpdateGuests, onGoToEvents }) {
               name: g.name,
               phone: g.phone || '',
               passes: Math.max(1, Number(g.passes) || 1),
-              table: '',
+              table: String(g.table ?? '').trim(),
               checkedInCount: 0,
               checkIns: [],
             }));

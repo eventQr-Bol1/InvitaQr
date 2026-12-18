@@ -87,6 +87,7 @@ export default function ImportGuestsModal({
         name: r.name.trim(),
         passes: Math.max(1, Number(r.passes) || 1),
         phone: normalizePhone(r.phone),
+          table: String(r.table ?? '').trim(),
       }));
 
     if (validGuests.length === 0) {
