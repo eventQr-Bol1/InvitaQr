@@ -17,6 +17,7 @@ export default function ImportGuestsModal({
   extractGuestsByImage = defaultExtractGuests,
 }) {
   const docInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [rawText, setRawText] = useState('');
   const [rows, setRows] = useState([]);
@@ -91,20 +92,33 @@ export default function ImportGuestsModal({
         setRows((prev) => [...prev, ...parsed]);
         return;
       }
-      const mod = await import('../utils/readXlsxFile.js');
-      const readerFn = mod.readXlsxFile || mod.default;
-      if (typeof readerFn !== 'function') {
+      const { parseXlsxFileToTable } = await import('../utils/readXlsxFile.js');
+      if (typeof parseXlsxFileToTable !== 'function') {
         throw new Error('No se encontró lector de Excel.');
       }
-      const items = await readerFn(file);
-      const mapped = (items || []).map((item, idx) => ({
-        tempId: `doc-${Date.now()}-${idx}`,
-        name: String(item.name || item.nombre || '').trim(),
-        passes: Math.max(1, Number(item.passes || item.pases || 1) || 1),
-        phone: normalizePhone(item.phone || item.telefono || ''),
-        table: String(item.table || item.mesa || '').trim(),
-        selected: true,
-      })).filter((r) => r.name);
+      const { columns = [], rows: rawMatrix = [] } = await parseXlsxFileToTable(file);
+      const normCols = columns.map((c) => String(c || '').trim().toLowerCase());
+      const findCol = (names, fallbackIdx) => {
+        const i = normCols.findIndex((c) => names.includes(c));
+        return i >= 0 ? i : fallbackIdx;
+      };
+      const idxName = findCol(['name', 'nombre', 'invitado'], 0);
+      const idxPhone = findCol(['phone', 'telefono', 'teléfono', 'celular'], 1);
+      const idxTable = findCol(['table', 'mesa', 'zona'], 2);
+      const idxPasses = findCol(['passes', 'pases', 'boletos'], 3);
+      const mapped = rawMatrix.map((r, idx) => {
+        const name = String(r?.[idxName] ?? '').trim();
+        if (!name) return null;
+        const rawPasses = String(r?.[idxPasses] ?? '1').replace(/[^\d]/g, '');
+        return {
+          tempId: `doc-${Date.now()}-${idx}`,
+          name,
+          passes: Math.max(1, Number(rawPasses) || 1),
+          phone: normalizePhone(String(r?.[idxPhone] ?? '').trim()),
+          table: String(r?.[idxTable] ?? '').trim(),
+          selected: true,
+        };
+      }).filter(Boolean);
       if (!mapped.length) throw new Error('No se encontraron invitados en el archivo.');
       setRows((prev) => [...prev, ...mapped]);
     } catch (err) {
@@ -246,6 +260,14 @@ export default function ImportGuestsModal({
           onChange={handleDocChange}
           className="hidden"
         />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleFileChange}
+          className="hidden"
+        />
 
         {previewUrl && (
           <div className="mt-4">
@@ -380,6 +402,13 @@ export default function ImportGuestsModal({
           className="mr-auto rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-200"
         >
           Subir documento
+        </button>
+        <button
+          type="button"
+          onClick={() => cameraInputRef.current?.click()}
+          className="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200"
+        >
+          Cámara
         </button>
           <button
             type="button"
