@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { generateQrDataUrl } from '../utils/qrImage';
+import QRCode from 'qrcode';
+import { descargarQrPng, descargarTarjetaQrPng } from '../utils/qrImage';
 
 export function generateStaffPin(length = 6) {
   let pin = '';
@@ -31,7 +32,7 @@ export default function StaffLinkModal({ open, event, onClose, onRegeneratePin }
   useEffect(() => {
     if (!open || !event || !pin) return;
     let alive = true;
-    Promise.resolve(generateQrDataUrl?.(payload))
+    QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', type: 'image/png', width: 512, margin: 2 })
       .then((url) => {
         if (alive) setQrUrl(url || '');
       })
