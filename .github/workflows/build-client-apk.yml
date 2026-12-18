@@ -74,12 +74,7 @@ jobs:
               cp -r "$OLD_JAVA_DIR"/* "$NEW_JAVA_DIR"/
               grep -rl "$OLD_ID" "$NEW_JAVA_DIR" | xargs -r sed -i "s/$OLD_ID/$CLIENT_APP_ID/g"
         rm -rf "$OLD_JAVA_DIR"
-        for CAP_JSON in "android/app/src/main/assets/capacitor.config.json" "capacitor.config.json"; do
-          if [ -f "$CAP_JSON" ]; then
-            sed -i "s/\"appId\"[[:space:]]*:[[:space:]]*\"[^\"]*\"/\"appId\": \"$CLIENT_APP_ID\"/g" "$CAP_JSON"
-            sed -i "s/\"appName\"[[:space:]]*:[[:space:]]*\"[^\"]*\"/\"appName\": \"$CLIENT_APP_NAME\"/g" "$CAP_JSON"
-          fi
-        done
+        node -e 'const fs = require("fs"); for (const f of ["android/app/src/main/assets/capacitor.config.json", "capacitor.config.json"]) { if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f, "utf8")); j.appId = process.env.CLIENT_APP_ID; j.appName = process.env.CLIENT_APP_NAME; fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); } }'
             fi
           fi
 
