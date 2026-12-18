@@ -22,12 +22,22 @@ export function buildStaffLinkPayload(event) {
   });
 }
 
+function buildStaffHttpsUrl(event, pin) {
+  const origin = window.location.origin.replace(/^http:\/\//i, "https://");
+  const url = new URL(origin);
+  url.searchParams.set("staffLink", "1");
+  if (event?.id) url.searchParams.set("eventId", String(event.id));
+  if (pin) url.searchParams.set("pin", String(pin));
+  return url.toString();
+}
+
 export default function StaffLinkModal({ open, event, onClose, onRegeneratePin }) {
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
   const pin = String(event?.staffCode || event?.staff_code || '').trim();
   const payload = event ? buildStaffLinkPayload({ ...event, staffCode: pin }) : '';
+  const staffHttpsUrl = event ? buildStaffHttpsUrl(event, pin) : '';
 
   useEffect(() => {
     if (!open || !event || !pin) return;
@@ -98,7 +108,27 @@ export default function StaffLinkModal({ open, event, onClose, onRegeneratePin }
           </div>
         </div>
 
-        <div className="flex flex-col items-center rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+        <div className="rounded-xl border border-slate-700 bg-slate-950/60 p-3 space-y-2">
+        <div className="text-[11px] uppercase tracking-wider text-slate-400">Enlace HTTPS Staff QR</div>
+        <div className="break-all font-mono text-xs text-slate-200">{staffHttpsUrl}</div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => navigator.clipboard?.writeText(staffHttpsUrl)}
+            className="flex-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Copiar enlace HTTPS
+          </button>
+          <button
+            type="button"
+            onClick={() => navigator.clipboard?.writeText(pin)}
+            className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs text-slate-200"
+          >
+            Copiar código
+          </button>
+        </div>
+      </div>
+      <div className="flex flex-col items-center rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
           <div className="text-xs text-slate-300">
             Que el trabajador escanee este QR desde la app:
           </div>
