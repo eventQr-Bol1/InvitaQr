@@ -16,31 +16,61 @@ export function generateId() {
 export function loadEvents() {
   try {
     const raw = localStorage.getItem(EVENTS_KEY);
-    return raw ? JSON.parse(raw) : [];
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
 export function saveEvents(events) {
-  localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+  try {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(Array.isArray(events) ? events : []));
+  } catch {
+    // Ignorar errores de cuota o almacenamiento restringido
+  }
 }
 
 export function loadActiveEventId() {
-  return localStorage.getItem(ACTIVE_EVENT_KEY) || '';
+  try {
+    return localStorage.getItem(ACTIVE_EVENT_KEY) || '';
+  } catch {
+    return '';
+  }
 }
 
-export function saveActiveEventId(id) {
-  if (id) localStorage.setItem(ACTIVE_EVENT_KEY, id);
-  else localStorage.removeItem(ACTIVE_EVENT_KEY);
+export function saveActiveEventId(eventId) {
+  try {
+    if (eventId) {
+      localStorage.setItem(ACTIVE_EVENT_KEY, String(eventId));
+    } else {
+      localStorage.removeItem(ACTIVE_EVENT_KEY);
+    }
+  } catch {
+    // Ignorar errores de cuota o almacenamiento restringido
+  }
 }
 
 export function loadTheme() {
-  return localStorage.getItem(THEME_KEY) || 'light';
+  try {
+    const raw = localStorage.getItem(THEME_KEY);
+    if (!raw) return 'light';
+    if (raw === 'dark' || raw === 'light') return raw;
+    const parsed = JSON.parse(raw);
+    return parsed === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
 }
 
 export function saveTheme(theme) {
-  localStorage.setItem(THEME_KEY, theme);
+  try {
+    const value = theme === 'dark' ? 'dark' : 'light';
+    localStorage.setItem(THEME_KEY, JSON.stringify(value));
+  } catch {
+    // Ignorar errores de cuota o almacenamiento restringido
+  }
 }
 
 export function formatEventStats(event) {
