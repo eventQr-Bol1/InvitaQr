@@ -72,20 +72,13 @@ jobs:
             if [ -d "$OLD_JAVA_DIR" ]; then
               mkdir -p "$NEW_JAVA_DIR"
               cp -r "$OLD_JAVA_DIR"/* "$NEW_JAVA_DIR"/
-        find "$NEW_JAVA_DIR" -type f \( -name "*.java" -o -name "*.kt" \) -exec sed -i "s/package ${OLD_ID}/package ${CLIENT_APP_ID}/g; s/${OLD_ID}/${CLIENT_APP_ID}/g" {} +
-        rm -rf "$OLD_JAVA_DIR"
+              grep -rl "$OLD_ID" "$NEW_JAVA_DIR" | xargs -r sed -i "s/$OLD_ID/$CLIENT_APP_ID/g"
             fi
           fi
 
           grep -nE "applicationId|namespace" "$GRADLE_FILE" || true
           grep -n "app_name" "$STRINGS_FILE" || true
           grep -n "fileprovider" "$MANIFEST_FILE" || true
-          CAP_JSON="android/app/src/main/assets/capacitor.config.json"
-          if [ -f "$CAP_JSON" ]; then
-            sed -i "s/\"appId\":[[:space:]]*\"[^\"]*\"/\"appId\": \"$CLIENT_APP_ID\"/" "$CAP_JSON"
-            sed -i "s/\"appName\":[[:space:]]*\"[^\"]*\"/\"appName\": \"$CLIENT_APP_NAME\"/" "$CAP_JSON"
-            grep -nE "appId|appName" "$CAP_JSON" || true
-          fi
 
       - name: Assemble release APK
         run: cd android && ./gradlew assembleRelease --no-daemon
