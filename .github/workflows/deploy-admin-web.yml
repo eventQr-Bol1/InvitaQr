@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -30,9 +30,15 @@ jobs:
         run: npm install
       - name: Build Admin Web
         run: npm run build
+      - name: Verify build output
+        run: |
+          test -f dist/index.html
+          ls -la dist dist/assets
+          test -n "$(ls -A dist/assets 2>/dev/null)"
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: dist
 
   deploy:
     environment:
