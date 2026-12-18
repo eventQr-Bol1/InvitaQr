@@ -177,7 +177,7 @@ export default function ImportGuestsModal({
           </span>
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,.xlsx,.xls,.csv"
             capture="environment"
             onChange={handleFileChange}
             className="hidden"
