@@ -33,20 +33,39 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Rename client package and launcher label
+      - name: Isolate client package, manifest and label
         run: |
           GRADLE_FILE="android/app/build.gradle"
           STRINGS_FILE="android/app/src/main/res/values/strings.xml"
+          MANIFEST_FILE="android/app/src/main/AndroidManifest.xml"
+
+          OLD_ID=$(sed -n 's/.*applicationId[[:space:]]*["'\'']\([^"'\'']*\)["'\''].*/\1/p' "$GRADLE_FILE" | head -n1)
+          echo "ID original: $OLD_ID -> Nuevo: $CLIENT_APP_ID"
+
           sed -i "s/applicationId \"[^\"]*\"/applicationId \"$CLIENT_APP_ID\"/" "$GRADLE_FILE"
           sed -i "s/namespace \"[^\"]*\"/namespace \"$CLIENT_APP_ID\"/" "$GRADLE_FILE"
           sed -i "s|<string name=\"app_name\">[^<]*</string>|<string name=\"app_name\">$CLIENT_APP_NAME</string>|" "$STRINGS_FILE"
-          grep -nE "applicationId|namespace" "$GRADLE_FILE"
-          grep -n "app_name" "$STRINGS_FILE"
+
+          if [ -n "$OLD_ID" ] && [ "$OLD_ID" != "$CLIENT_APP_ID" ]; then
+            sed -i "s/${OLD_ID}\.fileprovider/${CLIENT_APP_ID}.fileprovider/g" "$MANIFEST_FILE"
+            OLD_JAVA_DIR="android/app/src/main/java/$(echo "$OLD_ID" | tr '.' '/')"
+            NEW_JAVA_DIR="android/app/src/main/java/$(echo "$CLIENT_APP_ID" | tr '.' '/')"
+            if [ -d "$OLD_JAVA_DIR" ]; then
+              mkdir -p "$NEW_JAVA_DIR"
+              cp -r "$OLD_JAVA_DIR"/* "$NEW_JAVA_DIR"/
+              grep -rl "$OLD_ID" "$NEW_JAVA_DIR" | xargs -r sed -i "s/$OLD_ID/$CLIENT_APP_ID/g"
+            fi
+          fi
+
+          grep -nE "applicationId|namespace" "$GRADLE_FILE" || true
+          grep -n "app_name" "$STRINGS_FILE" || true
+          grep -n "fileprovider" "$MANIFEST_FILE" || true
 
       - name: Assemble release APK
         run: cd android && ./gradlew assembleRelease --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Client APK
+        uses: actions/upload-artifact@v4
         with:
           name: InvitaQr-Cliente-APK
           path: android/app/build/outputs/apk/release/*.apk
