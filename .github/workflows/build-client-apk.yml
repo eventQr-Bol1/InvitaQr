@@ -72,7 +72,10 @@ jobs:
             if [ -d "$OLD_JAVA_DIR" ]; then
               mkdir -p "$NEW_JAVA_DIR"
               cp -r "$OLD_JAVA_DIR"/* "$NEW_JAVA_DIR"/
-              grep -rl "$OLD_ID" "$NEW_JAVA_DIR" | xargs -r sed -i "s/$OLD_ID/$CLIENT_APP_ID/g"
+        OLD_PKG=$(echo "$OLD_ID" | sed "s/\./\\./g")
+        NEW_PKG=$(echo "$CLIENT_APP_ID" | sed "s/\./\\./g")
+        grep -rlE "package |${OLD_ID}" "$NEW_JAVA_DIR" | xargs -r sed -i -E "s/package ${OLD_PKG}/package ${CLIENT_APP_ID}/g; s/${OLD_PKG}/${NEW_PKG}/g"
+        rm -rf "$OLD_JAVA_DIR"
             fi
           fi
 
