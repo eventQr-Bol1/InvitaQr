@@ -107,17 +107,22 @@ export default function InvitationModal({ event, guest, onClose }) {
     setStatusMsg('');
     try {
       const { dataUrl, base64Data, fileName } = await captureCard();
+      const relPath = `InvitaQR/${fileName}`;
       if (Capacitor.isNativePlatform()) {
-        const saved = await Filesystem.writeFile({
-          path: `InvitaQR/${fileName}`,
+        await Filesystem.writeFile({
+          path: relPath,
           data: base64Data,
           directory: Directory.Cache,
           recursive: true,
         });
+        const { uri } = await Filesystem.getUri({
+          directory: Directory.Cache,
+          path: relPath,
+        });
         await Share.share({
           title: event.name,
           text: buildInviteMessage(),
-          files: [saved.uri],
+          files: [uri],
           dialogTitle: 'Compartir invitacion',
         });
       } else if (navigator.share && navigator.canShare) {
