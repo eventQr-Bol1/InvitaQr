@@ -1,109 +1,16 @@
 <!doctype html>
 <html lang="es">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Staff QR</title>
-  <style>
-    body{font-family:system-ui;margin:16px;background:#0f172a;color:#f8fafc}
-    .card{background:#1e293b;padding:16px;border-radius:12px;margin-bottom:14px}
-    input,button{width:100%;padding:12px;margin-top:8px;border-radius:8px;border:0;font-size:15px}
-    button{background:#22c55e;color:#052e16;font-weight:700}
-    .sec{background:#334155;color:#f8fafc}
-    .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
-    .hide{display:none}.ok{color:#4ade80;font-weight:700}.err{color:#f87171;font-weight:700}
-    video{width:100%;border-radius:10px;background:#000;margin-top:8px}
-    canvas{display:block;margin:12px auto 0;background:#fff;padding:8px;border-radius:8px}
-  </style>
-</head>
-<body>
-  <div id="pairV" class="card">
-    <h2>Vincular</h2>
-    <input id="api" placeholder="https://tu-backend.com" />
-    <input id="code" placeholder="Código EVT-9482" />
-    <button id="bPair">Conectar</button>
-    <p id="pMsg"></p>
-  </div>
-  <div id="appV" class="hide">
-    <div class="card">
-      <div class="row">
-        <strong id="ev">Evento</strong>
-        <button id="bOut" class="sec" style="width:auto;margin:0;padding:8px 12px">Salir</button>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button id="tGen">Generar QR</button>
-        <button id="tScan" class="sec">Escanear</button>
-      </div>
-    </div>
-    <div id="genV" class="card">
-      <h3>Generar QR</h3>
-      <input id="guest" placeholder="Nombre invitado" />
-      <button id="bGen">Crear QR</button>
-      <canvas id="cv" width="220" height="220"></canvas>
-      <p id="payTxt" style="word-break:break-all;font-size:12px"></p>
-    </div>
-    <div id="scanV" class="card hide">
-      <h3>Verificar</h3>
-      <video id="vid" playsinline muted></video>
-      <input id="man" placeholder="Payload QR" />
-      <button id="bVer">Validar</button>
-      <p id="sRes"></p>
-    </div>
-  </div>
-  <script>
-    const S={api:localStorage.api||"",tok:localStorage.tok||"",ev:localStorage.ev||""};
-    const $=i=>document.getElementById(i);
-    $("api").value=S.api;
-    function show(){$("pairV").classList.add("hide");$("appV").classList.remove("hide");$("ev").textContent=S.ev||"Evento"}
-    if(S.tok)show();
-    $("bPair").onclick=async()=>{
-      S.api=$("api").value.trim().replace(/\/+$/,"");
-      const c=$("code").value.trim();
-      $("pMsg").textContent="Conectando...";
-      try{
-        const r=await fetch(`${S.api}/api/pair`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:c})});
-        const d=await r.json();
-        if(!r.ok||!d.sessionToken)throw Error(d.error||"Código inválido");
-        S.tok=d.sessionToken;S.ev=d.event?.name||"Evento";
-        Object.assign(localStorage,{api:S.api,tok:S.tok,ev:S.ev});
-        show();
-      }catch(e){$("pMsg").innerHTML=`<span class="err">${e.message}</span>`}
-    };
-    $("bOut").onclick=()=>{localStorage.clear();location.reload()};
-    $("tGen").onclick=()=>{$("genV").classList.remove("hide");$("scanV").classList.add("hide")};
-    $("tScan").onclick=()=>{$("scanV").classList.remove("hide");$("genV").classList.add("hide");cam()};
-    $("bGen").onclick=async()=>{
-      const g=$("guest").value.trim();if(!g)return;
-      const r=await fetch(`${S.api}/api/invites`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${S.tok}`},body:JSON.stringify({guestName:g})});
-      const d=await r.json();if(!r.ok)return alert(d.error||"Error");
-      const p=d.qrPayload||d.inviteId;$("payTxt").textContent=p;qr(p);
-    };
-    function qr(t){
-      const x=$("cv").getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,220,220);x.fillStyle="#000";
-      let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}
-      for(let r=0;r<21;r++)for(let c=0;c<21;c++)if(((h>>>((r*21+c)%31))^(r*7+c*13))&1)x.fillRect(26+c*8,26+r*8,7,7);
-    }
-    let timer=null;
-    async function cam(){
-      if(timer||!navigator.mediaDevices?.getUserMedia)return;
-      try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-        $("vid").srcObject=s;await $("vid").play();
-        if("BarcodeDetector"in window){
-          const det=new BarcodeDetector({formats:["qr_code"]});
-          timer=setInterval(async()=>{
-            const cs=await det.detect($("vid"));
-            if(cs[0]?.rawValue){$("man").value=cs[0].rawValue;ver(cs[0].rawValue)}
-          },900);
-        }
-      }catch(_){}
-    }
-    async function ver(p){
-      const r=await fetch(`${S.api}/api/checkin/verify`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${S.tok}`},body:JSON.stringify({qrPayload:p})});
-      const d=await r.json();
-      $("sRes").innerHTML=r.ok&&d.allowed?`<span class="ok">VÁLIDO: ${d.guestName||""}</span>`:`<span class="err">DENEGADO: ${d.reason||"Inválido"}</span>`;
-    }
-    $("bVer").onclick=()=>ver($("man").value.trim());
-  </script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>InvitaQR - Gestión de Eventos</title>
+    <script type="module" crossorigin src="./assets/index-Cg1VU6tX.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CZfiK1xe.css">
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+    <div id="root"></div>
+  </body>
 </html>
