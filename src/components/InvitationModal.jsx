@@ -55,9 +55,29 @@ export default function InvitationModal({ event, guest, onClose }) {
       }
       const canvas = await html2canvas(rootEl, {
         scale: 2,
-        backgroundColor: '#0f172a',
+        backgroundColor: "#0f172a",
         useCORS: true,
         logging: false,
+        onclone: (clonedDoc) => {
+          const isUnsupported = (v) => typeof v === "string" && /oklch\(|oklab\(|color-mix\(/i.test(v);
+          clonedDoc.querySelectorAll("*").forEach((el) => {
+            const cs = clonedDoc.defaultView?.getComputedStyle(el);
+            if (!cs) return;
+            if (isUnsupported(cs.color)) el.style.color = "#f3f4ff";
+            if (isUnsupported(cs.backgroundColor)) el.style.backgroundColor = "#0e1226";
+            if (isUnsupported(cs.borderColor)) el.style.borderColor = "#4f46e5";
+            if (isUnsupported(cs.boxShadow)) el.style.boxShadow = "none";
+            for (const attr of ["fill", "stroke", "stop-color"]) {
+              const av = el.getAttribute(attr);
+              if (isUnsupported(av)) el.setAttribute(attr, "#ffffff");
+            }
+          });
+          clonedDoc.querySelectorAll("style").forEach((st) => {
+            if (isUnsupported(st.textContent)) {
+              st.textContent = st.textContent.replace(/(?:oklch|oklab|color-mix)\([^)]*\)/gi, "#4f46e5");
+            }
+          });
+        },
       });
       const dataUrl = canvas.toDataURL('image/png');
       return {
