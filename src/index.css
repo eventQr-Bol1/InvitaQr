@@ -1,21 +1,59 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html,
-body,
-#root {
-  height: 100%;
-  -webkit-tap-highlight-color: transparent;
+:root {
+  --bg-app: #070815;
+  --bg-card: #0e1226;
+  --bg-card-elevated: #141933;
+  --border-subtle: rgba(129, 140, 248, 0.16);
+  --border-active: #4f46e5;
+  --accent-primary: #5a4df5;
+  --accent-excel: #0d8a5f;
+  --accent-danger: #dc2646;
+  --text-main: #f3f4ff;
+  --text-muted: #9aa3c7;
 }
 
-#qr-reader video {
-  width: 100% !important;
-  height: auto !important;
-  border-radius: 0.75rem;
-  object-fit: cover;
+html, body, #root {
+  min-height: 100%;
+  background-color: var(--bg-app);
+  color: var(--text-main);
 }
 
-#qr-reader {
-  border: none !important;
+.iq-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+}
+
+.iq-card-active {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-active);
+  border-radius: 22px;
+}
+
+.iq-btn-primary {
+  background: var(--accent-primary);
+  color: #fff;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.iq-btn-excel {
+  background: rgba(13, 138, 95, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #ecfdf5;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.iq-btn-excel-solid {
+  background: var(--accent-excel);
+  color: #fff;
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.iq-nav {
+  background: #0b0e1f;
+  border-top: 1px solid rgba(129, 140, 248, 0.14);
 }
