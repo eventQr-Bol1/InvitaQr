@@ -1,3 +1,4 @@
+import { supabase } from './utils/supabaseClient';
 import { isClientApp, CLIENT_EVENT_STORAGE_KEY } from './utils/appMode';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Users, ScanLine, Sun, Moon, Download, Upload } from 'lucide-react';
