@@ -37,54 +37,119 @@ export default function InvitationModal({ event, guest, onClose }) {
 
   const captureCard = async () => {
     const rootEl = cardRef.current;
+    if (!rootEl) throw new Error("No se encontró la tarjeta del QR");
+
+    const fileName = makeFilename ? makeFilename() : "invitacion-qr.png";
     const replacements = [];
-    try {
-      if (rootEl) {
-        rootEl.querySelectorAll('canvas').forEach((c) => {
-          if (!c.width || !c.height) return;
-          const img = document.createElement('img');
-          img.src = c.toDataURL('image/png');
-          img.style.width = (c.clientWidth || c.width) + 'px';
-          img.style.height = (c.clientHeight || c.height) + 'px';
-          img.style.display = 'block';
-          c.parentNode.insertBefore(img, c);
-          const prevDisplay = c.style.display;
-          c.style.display = 'none';
-          replacements.push({ img, orig: c, prevDisplay });
-        });
+
+    const buildCanvasFallback = () => {
+      const out = document.createElement("canvas");
+      out.width = 900;
+      out.height = 1220;
+      const ctx = out.getContext("2d");
+
+      ctx.fillStyle = "#0e1226";
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      ctx.strokeStyle = "#4f46e5";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(28, 28, out.width - 56, out.height - 56);
+
+      ctx.fillStyle = "#818cf8";
+      ctx.font = "700 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText((event?.type || "INVITACIÓN").toUpperCase(), out.width / 2, 115);
+
+      ctx.fillStyle = "#f3f4ff";
+      ctx.font = "700 54px sans-serif";
+      ctx.fillText(String(event?.name || "Evento"), out.width / 2, 185);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "500 32px sans-serif";
+      ctx.fillText(`Invitado especial: ${guest?.name || "Invitado"}`, out.width / 2, 250);
+
+      const qrCanvas = rootEl.querySelector("canvas");
+      const boxSize = 540;
+      const boxX = (out.width - boxSize) / 2;
+      const boxY = 305;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(boxX, boxY, boxSize, boxSize);
+
+      if (qrCanvas) {
+        ctx.drawImage(qrCanvas, boxX + 28, boxY + 28, boxSize - 56, boxSize - 56);
       }
+
+      ctx.fillStyle = "#9aa3c7";
+      ctx.font = "600 24px monospace";
+      const idText = String(guest?.id || guest?.qr_code || "");
+      if (idText) {
+        ctx.fillText(`ID: ${idText.slice(0, 24)}`, out.width / 2, 920);
+        if (idText.length > 24) {
+          ctx.fillText(idText.slice(24), out.width / 2, 956);
+        }
+      }
+
+      if (event?.date) {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "500 28px sans-serif";
+        ctx.fillText(String(event.date), out.width / 2, 1055);
+      }
+
+      const dataUrl = out.toDataURL("image/png");
+      return {
+        dataUrl,
+        base64Data: dataUrl.split(",")[1],
+        fileName,
+      };
+    };
+
+    try {
+      rootEl.querySelectorAll("canvas").forEach((c) => {
+        const img = document.createElement("img");
+        img.src = c.toDataURL("image/png");
+        img.style.width = (c.clientWidth || c.width) + "px";
+        img.style.height = (c.clientHeight || c.height) + "px";
+        img.style.display = "block";
+        c.parentNode.insertBefore(img, c);
+        const prevDisplay = c.style.display;
+        c.style.display = "none";
+        replacements.push({ img, orig: c, prevDisplay });
+      });
+
       const canvas = await html2canvas(rootEl, {
         scale: 2,
-        backgroundColor: "#0f172a",
+        backgroundColor: "#0e1226",
         useCORS: true,
         logging: false,
         onclone: (clonedDoc) => {
-          const isUnsupported = (v) => typeof v === "string" && /oklch\(|oklab\(|color-mix\(/i.test(v);
-          clonedDoc.querySelectorAll("*").forEach((el) => {
-            const cs = clonedDoc.defaultView?.getComputedStyle(el);
-            if (!cs) return;
-            if (isUnsupported(cs.color)) el.style.color = "#f3f4ff";
-            if (isUnsupported(cs.backgroundColor)) el.style.backgroundColor = "#0e1226";
-            if (isUnsupported(cs.borderColor)) el.style.borderColor = "#4f46e5";
-            if (isUnsupported(cs.boxShadow)) el.style.boxShadow = "none";
-            for (const attr of ["fill", "stroke", "stop-color"]) {
-              const av = el.getAttribute(attr);
-              if (isUnsupported(av)) el.setAttribute(attr, "#ffffff");
+          const badFn = /(?:oklch|oklab|color-mix|lab|lch)\([^)]*\)/gi;
+          clonedDoc.querySelectorAll("style").forEach((st) => {
+            if (st.textContent && badFn.test(st.textContent)) {
+              st.textContent = st.textContent.replace(badFn, "#4f46e5");
             }
           });
-          clonedDoc.querySelectorAll("style").forEach((st) => {
-            if (isUnsupported(st.textContent)) {
-              st.textContent = st.textContent.replace(/(?:oklch|oklab|color-mix)\([^)]*\)/gi, "#4f46e5");
+          clonedDoc.querySelectorAll("*").forEach((el) => {
+            const styleAttr = el.getAttribute("style");
+            if (styleAttr && badFn.test(styleAttr)) {
+              el.setAttribute("style", styleAttr.replace(badFn, "#4f46e5"));
             }
           });
         },
       });
-      const dataUrl = canvas.toDataURL('image/png');
+
+      const dataUrl = canvas.toDataURL("image/png");
       return {
         dataUrl,
-        base64Data: dataUrl.split(',')[1],
-        fileName: makeFilename(),
+        base64Data: dataUrl.split(",")[1],
+        fileName,
       };
+    } catch (err) {
+      const msg = String(err?.message || err || "");
+      if (/oklch|oklab|color-mix|unsupported color/i.test(msg)) {
+        return buildCanvasFallback();
+      }
+      throw err;
     } finally {
       replacements.forEach(({ img, orig, prevDisplay }) => {
         orig.style.display = prevDisplay;
