@@ -79,23 +79,51 @@ export default function InvitationModal({ event, guest, onClose }) {
     setStatusMsg('');
     try {
       const { dataUrl, base64Data, fileName } = await captureCard();
+      const cleanBase64 = (base64Data || '').includes(',')
+        ? base64Data.split(',')[1]
+        : base64Data;
+      const safeName = (fileName || 'invitacion-qr.png').replace(/[^a-zA-Z0-9._-]/g, '_');
+
       if (Capacitor.isNativePlatform()) {
-        await Filesystem.writeFile({
-          path: `InvitaQR/${fileName}`,
-          data: base64Data,
-          directory: Directory.Documents,
-          recursive: true,
-        });
-        setStatusMsg(`Guardada en Documentos/InvitaQR/${fileName}`);
+        try {
+          if (Filesystem.requestPermissions) {
+            await Filesystem.requestPermissions();
+          }
+          await Filesystem.writeFile({
+            path: safeName,
+            data: cleanBase64,
+            directory: Directory.Documents,
+          });
+          setStatusMsg(`Guardada en Documentos/${safeName}`);
+        } catch (fsErr) {
+          const cachePath = `InvitaQR_${safeName}`;
+          await Filesystem.writeFile({
+            path: cachePath,
+            data: cleanBase64,
+            directory: Directory.Cache,
+          });
+          const { uri } = await Filesystem.getUri({
+            directory: Directory.Cache,
+            path: cachePath,
+          });
+          await Share.share({
+            title: safeName,
+            files: [uri],
+            dialogTitle: 'Guardar imagen QR',
+          });
+          setStatusMsg(`Enviada a selector de archivos (${fsErr?.message || 'Cache'})`);
+        }
       } else {
         const link = document.createElement('a');
         link.href = dataUrl;
-        link.download = fileName;
+        link.download = safeName;
+        document.body.appendChild(link);
         link.click();
-        setStatusMsg(`Descargada ${fileName}`);
+        document.body.removeChild(link);
+        setStatusMsg(`Descargada ${safeName}`);
       }
     } catch (err) {
-      setStatusMsg(err?.message || 'No se pudo guardar la imagen');
+      setStatusMsg(err?.message || String(err) || 'No se pudo guardar la imagen');
     } finally {
       setBusy(false);
     }
